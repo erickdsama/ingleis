@@ -1,4 +1,4 @@
-# Ingleis, phase 0: the voice lab (web + API).
+# Ingleis: web (nginx + PWA), API (FastAPI) and Postgres.
 #
 #   cp .env.example .env   # add your keys
 #   docker compose up --build
@@ -7,16 +7,35 @@
 # Host ports are configurable in .env (WEB_PORT, API_PORT) so this can run next to other
 # projects. The web container already proxies /v1 to the API, so the API port is optional.
 #
-# Postgres, the Go worker and the Rust audio service join in the MVP.
+# The Go worker and the Rust audio service join with session evaluation.
 # For frontend work with hot reload: `npm run dev` in web/ (http://localhost:5173).
 services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ingleis
+      POSTGRES_PASSWORD: ingleis
+      POSTGRES_DB: ingleis
+    # Localhost only, on a port unlikely to clash; the API tests use it too (database ingleis_test).
+    ports: ["127.0.0.1:${DB_PORT:-5442}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./api/scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ingleis"]
+      interval: 2s
+      retries: 30
+
   api:
     build: ./api
     env_file: [{path: .env, required: false}]
     environment:
       DATA_DIR: /data
+      DATABASE_URL: postgresql+psycopg://ingleis:ingleis@db:5432/ingleis
     ports: ["127.0.0.1:${API_PORT:-8010}:8000"]
     volumes: [data:/data]
+    depends_on:
+      db: {condition: service_healthy}
 
   web:
     build: ./web
@@ -34,3 +53,4 @@ services:
 
 volumes:
   data:
+  pgdata:

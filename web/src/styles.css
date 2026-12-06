@@ -186,3 +186,34 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 
 .log { font-family: var(--mono); font-size: 12px; display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; }
 .error { color: var(--coral); font-size: 14px; padding: 0 6px; }
+
+/* Onboarding answers: full-width rows inside a card. */
+.answers { display: flex; flex-direction: column; gap: 8px; }
+.answer {
+  text-align: left;
+  border-radius: 18px;
+  padding: 14px 16px;
+  border: 1.5px solid rgba(27, 27, 29, 0.3);
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.answer small { opacity: 0.7; font-size: 13px; }
+.answer.on { background: var(--dark-ink); color: var(--ink); border-color: var(--dark-ink); }
+.steps { display: flex; gap: 6px; padding: 0 6px; }
+.steps span { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+.steps span.done { background: var(--coral); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 .card { min-height: 132px; justify-content: space-between; padding: 16px; border-radius: 24px; }
+.grid2 .title { font-size: 26px; }
+.card.soon { opacity: 0.55; }
+.row-links { display: flex; justify-content: space-between; padding: 4px 6px; }
+.avatar {
+  width: 40px; height: 40px; border-radius: 50%; background: var(--mustard); color: var(--dark-ink);
+  display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 20px;
+}
+.list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.list-item:last-child { border-bottom: 0; }

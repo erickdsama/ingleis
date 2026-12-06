@@ -1,0 +1,138 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from . import catalog
+
+
+class SignupIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=200)
+    name: str | None = Field(None, max_length=120)
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(max_length=200)
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    email: str
+    name: str | None
+
+
+class ProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    role: str | None
+    industry: str | None
+    goal: str | None
+    goal_detail: str | None
+    comfort: str | None
+    level_declared: str | None
+    interests: list[str]
+    ui_language: str
+    daily_minutes: int
+    onboarded: bool = False
+
+
+class ProfileIn(BaseModel):
+    """Partial update: only the fields sent change."""
+
+    role: str | None = Field(None, min_length=2, max_length=120)
+    industry: str | None = Field(None, max_length=120)
+    goal: str | None = None
+    goal_detail: str | None = Field(None, max_length=200)
+    comfort: str | None = None
+    level_declared: str | None = None
+    interests: list[str] | None = Field(None, max_length=12)
+    ui_language: str | None = None
+    daily_minutes: int | None = Field(None, ge=5, le=90)
+    # Marks onboarding as done (sent by the last onboarding step).
+    finish_onboarding: bool = False
+
+    @field_validator("goal")
+    @classmethod
+    def _goal(cls, v: str | None) -> str | None:
+        if v is not None and v not in catalog.GOAL_IDS:
+            raise ValueError("unknown goal")
+        return v
+
+    @field_validator("comfort")
+    @classmethod
+    def _comfort(cls, v: str | None) -> str | None:
+        if v is not None and v not in catalog.COMFORT_IDS:
+            raise ValueError("unknown comfort")
+        return v
+
+    @field_validator("level_declared")
+    @classmethod
+    def _level(cls, v: str | None) -> str | None:
+        if v is not None and v not in catalog.LEVEL_IDS:
+            raise ValueError("unknown level")
+        return v
+
+    @field_validator("interests")
+    @classmethod
+    def _interests(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return v
+        unknown = [i for i in v if i not in catalog.INTEREST_IDS]
+        if unknown:
+            raise ValueError(f"unknown interests: {unknown}")
+        return list(dict.fromkeys(v))  # keep order, drop repeats
+
+    @field_validator("ui_language")
+    @classmethod
+    def _lang(cls, v: str | None) -> str | None:
+        if v is not None and v not in {"es", "en"}:
+            raise ValueError("ui_language must be es or en")
+        return v
+
+
+class SessionIn(BaseModel):
+    mode: str
+    planned_minutes: int = Field(15, ge=3, le=45)
+    plan: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("mode")
+    @classmethod
+    def _mode(cls, v: str) -> str:
+        if v not in catalog.MODES:
+            raise ValueError("unknown mode")
+        return v
+
+
+class SessionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    mode: str
+    status: str
+    planned_minutes: int
+    plan: dict[str, Any]
+    provider: str | None
+    active_ms: int
+    user_speech_ms: int
+    tutor_speech_ms: int
+    summary: str | None
+    started_at: datetime | None
+    ended_at: datetime | None
+    created_at: datetime
+
+
+class TodayOut(BaseModel):
+    """What the home screen proposes. A stub planner for now; the adaptive one comes with evaluation."""
+
+    mode: str
+    minutes: int
+    title: str
+    detail: str
+    reviews: int = 0

@@ -8,7 +8,8 @@ manager): your job and goal are data you fill in, nothing is written for one per
 Not a Duolingo: no streaks, no lives. Progress is fewer filler words, longer sentences and
 structures you now use without thinking.
 
-> **Status: phase 0.** Before building the app we pick the voice with data: a blind test between
+> **Status: MVP in progress.** Accounts, profile and onboarding are in; voice sessions, evaluation
+> and the skill map come next. **Phase 0:** Before building the app we pick the voice with data: a blind test between
 > GPT-Live, gpt-realtime mini and Gemini Live, plus a check of whether the microphone survives a
 > locked iPhone screen in a PWA. See [docs/phase-0.md](docs/phase-0.md).
 
@@ -39,9 +40,15 @@ and add it to the home screen. The address changes every time the tunnel restart
 ## Develop
 
 ```bash
+# Database (Postgres on 127.0.0.1:5442, plus an ingleis_test database for the tests)
+docker compose up -d db
+
 # API (Python 3.12+, uv)
-cd api && uv sync && uv run uvicorn app.main:app --reload    # :8000
+cd api && uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload                         # :8000
 uv run pytest
+uv run alembic revision --autogenerate -m "..."              # after changing app/models.py
 
 # Web (Node 22)
 cd web && npm install && npm run dev                         # :5173, proxies /v1 to :8000
@@ -53,7 +60,7 @@ npm run typecheck
 | Piece | Tech | Phase |
 | --- | --- | --- |
 | App | Vite + React + TypeScript, PWA | 0 |
-| API | Python + FastAPI | 0 (Postgres in the MVP) |
+| API | Python + FastAPI + Postgres (SQLAlchemy, Alembic) | 0 / MVP |
 | Voice | GPT-Live 1.1 / gpt-realtime mini / Gemini Live behind one `VoiceProvider` | 0 |
 | Worker | Go + River, evaluates each session | MVP |
 | Audio | Rust + whisper.cpp: word timings, fillers, pauses, AS-units | MVP |

@@ -59,7 +59,7 @@ export default function MicTest() {
   return (
     <main className="screen">
       <div className="topbar">
-        <Link to="/" className="back">← Inicio</Link>
+        <Link to="/fase0" className="back">← Laboratorio</Link>
         <span className="label">{isStandalone() ? "App instalada" : "Navegador"}</span>
       </div>
       <h1>¿Te oye con la pantalla bloqueada?</h1>

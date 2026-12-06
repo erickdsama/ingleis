@@ -12,6 +12,13 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    database_url: str = "postgresql+psycopg://ingleis:ingleis@localhost:5442/ingleis"
+    # Sign the login tokens. Change it on any real deployment (any long random string).
+    jwt_secret: str = "dev-only-secret-change-me-0000000000000000"
+    jwt_ttl_minutes: int = 60 * 24 * 30
+    # Self-hosted for yourself? Turn sign-ups off after creating your account.
+    signups_open: bool = True
+
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8088"]
     data_dir: str = "./data"
 

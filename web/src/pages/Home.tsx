@@ -1,102 +1,81 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { api, type Today, type UserProfile } from "../api/client";
+import { MicGate } from "../components/MicGate";
 import { useMicPermission } from "../lib/micPermission";
 
-export default function Home() {
-  const mic = useMicPermission();
-  if (mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
-  return (
-    <main className="screen">
-      <div className="topbar">
-        <span className="brand">Ingleis</span>
-        <span className="label">Fase 0</span>
-      </div>
-      <h1>
-        Antes de construir,
-        <br />
-        elige la voz
-      </h1>
-      <p className="lead">Tres voces, la misma plática, sin saber cuál es cuál. Al final se revela y decides con datos.</p>
-      <div className="stack">
-        <Link to="/lab" className="card coral link">
-          <span className="label">Prueba a ciegas · 3 voces</span>
-          <div className="row">
-            <span className="title xl">Habla con
-              <br />
-              la voz A, B y C</span>
-            <span className="arrow">→</span>
-          </div>
-          <p>Unos 10 minutos con cada una. Usa audífonos.</p>
-        </Link>
-        <Link to="/mic" className="card aqua link">
-          <span className="label">Solo iPhone · opcional</span>
-          <div className="row">
-            <span className="title">¿Te sigue oyendo con la pantalla apagada?</span>
-            <span className="arrow">→</span>
-          </div>
-          <p>No es para dar permiso: revisa si puedes practicar con el teléfono bloqueado y audífonos.</p>
-        </Link>
-        <Link to="/results" className="card mustard link">
-          <span className="label">Resultados</span>
-          <div className="row">
-            <span className="title">Tabla de la prueba</span>
-            <span className="arrow">→</span>
-          </div>
-        </Link>
-      </div>
-    </main>
-  );
-}
+const MODES = [
+  { id: "news", title: "Temas del día", detail: "Una noticia y tu opinión", color: "coral" },
+  { id: "situation", title: "Situaciones", detail: "Role-play de trabajo", color: "aqua" },
+  { id: "structures", title: "Estructuras", detail: "Practica una forma", color: "mustard" },
+  { id: "story", title: "Historia 4/3/2", detail: "La misma, más rápido", color: "lavender" },
+];
 
-function MicGate({ state, onRequest }: { state: string; onRequest: () => void }) {
+export default function Home({ profile }: { profile: UserProfile }) {
+  const mic = useMicPermission();
+  const [today, setToday] = useState<Today | null>(null);
+  const [minutes, setMinutes] = useState(15);
+
+  useEffect(() => {
+    api<Today>("/v1/today").then(setToday).catch(() => undefined);
+  }, []);
+
+  if (mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
+
   return (
     <main className="screen">
       <div className="topbar">
         <span className="brand">Ingleis</span>
+        <Link to="/perfil" className="avatar" aria-label="Perfil">
+          {(profile.role ?? "?").trim().charAt(0).toUpperCase()}
+        </Link>
       </div>
       <h1>
-        Aquí se
+        Sesión
         <br />
-        habla
+        de hoy
       </h1>
-      <p className="lead">Todo en Ingleis es de voz, así que necesitamos tu micrófono desde el principio. Solo se pide una vez.</p>
-      {state === "denied" ? (
-        <div className="card coral">
-          <span className="label">Micrófono bloqueado</span>
-          <p>
-            Lo bloqueaste para este sitio. En iPhone: Ajustes → Safari → Micrófono → Permitir (o el ícono «aA» en la
-            barra de Safari). En Chrome: el candado junto a la dirección → Micrófono → Permitir. Luego recarga.
-          </p>
+      <div className="card coral">
+        <span className="label">
+          {today ? `${today.minutes} min${today.reviews ? ` · ${today.reviews} repasos` : ""}` : "…"}
+        </span>
+        <div className="row">
+          <span className="title xl">{today?.title ?? " "}</span>
+          <button className="arrow" disabled title="Llega con las sesiones de voz">→</button>
         </div>
-      ) : state === "unsupported" ? (
-        <div className="card mustard">
-          <span className="label">{window.isSecureContext ? "Sin micrófono" : "Falta HTTPS"}</span>
-          {window.isSecureContext ? (
-            <p>Este navegador no da acceso al micrófono. Prueba con Safari o Chrome.</p>
-          ) : (
-            <>
-              <p>
-                Estás entrando por <code>{location.origin}</code>. El teléfono solo presta el micrófono a páginas
-                con HTTPS (o a localhost en la misma computadora).
-              </p>
-              <p>
-                En tu computadora corre <code>docker compose --profile phone up</code> y abre en el teléfono la
-                dirección <code>https://….trycloudflare.com</code> que sale en la terminal.
-              </p>
-            </>
-          )}
+        <p>{today?.detail}</p>
+        <p className="hint">Las sesiones de voz llegan en la siguiente entrega.</p>
+      </div>
+
+      <div className="row-links" style={{ paddingTop: 12 }}>
+        <span className="label">Practicar por mi cuenta</span>
+        <span className="label">Pronto</span>
+      </div>
+      <div className="chips" style={{ padding: "0 6px" }}>
+        {[15, 30, 45].map((m) => (
+          <button key={m} className={`chip ${minutes === m ? "on" : ""}`} onClick={() => setMinutes(m)}>
+            {m} min
+          </button>
+        ))}
+      </div>
+      <div className="grid2">
+        {MODES.map((m) => (
+          <div key={m.id} className={`card ${m.color} soon`}>
+            <span className="title">{m.title}</span>
+            <span className="label">{m.detail}</span>
+          </div>
+        ))}
+      </div>
+      <div className="card ink soon">
+        <span className="label">Plática libre</span>
+        <p>Con 3 temas sugeridos de lo que te interesa.</p>
+      </div>
+      <Link to="/historial" className="card ink link">
+        <div className="row">
+          <span className="title">Historial</span>
+          <span className="arrow">→</span>
         </div>
-      ) : (
-        <div className="card aqua">
-          <span className="label">Un solo paso</span>
-          <span className="title xl">Activa el micrófono</span>
-          <p>Lo usamos solo mientras practicas. Tu voz va directo a la voz que elijas y a tu propio servidor.</p>
-        </div>
-      )}
-      {state !== "unsupported" && (
-        <button className="btn" onClick={state === "denied" ? () => location.reload() : onRequest}>
-          {state === "denied" ? "Ya lo permití, recargar" : "Permitir micrófono"}
-        </button>
-      )}
+      </Link>
     </main>
   );
 }

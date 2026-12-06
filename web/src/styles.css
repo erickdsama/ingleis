@@ -363,3 +363,12 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 
 @keyframes screen-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .screen, .deck .card, .deck .card .reveal { animation: none; transition: none; } }
+
+/* News headline picker inside the open news card */
+.headline {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left;
+  border: 2px solid rgba(28, 28, 28, 0.18); background: rgba(255, 255, 255, 0.22); color: inherit;
+  border-radius: 16px; padding: 10px 12px; font: inherit; cursor: pointer;
+}
+.headline.on { border-color: var(--dark); background: rgba(255, 255, 255, 0.55); }
+.headline-title { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

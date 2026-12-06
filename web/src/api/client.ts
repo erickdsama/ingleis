@@ -224,6 +224,16 @@ export interface Progress {
   }[];
 }
 
+export type NewsItem = {
+  id: string;
+  topic: string;
+  title: string;
+  url: string;
+  domain: string;
+  source: string;
+  published_at: string;
+};
+
 export type Usage = {
   month_usd: number;
   voice_usd: number;

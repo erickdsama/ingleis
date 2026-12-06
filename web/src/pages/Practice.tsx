@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, type PracticeSession } from "../api/client";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { api, type NewsItem, type PracticeSession } from "../api/client";
 import { BottomNav, Cta, Mascot, Tag, TopTitle, C } from "../components/ui";
 
 type Mode = {
@@ -16,8 +16,8 @@ type Mode = {
 };
 
 const DECK: Mode[] = [
-  { mode: "news", title: "Noticias del día", tag: "Pronto", bg: C.coral, ink: C.bg, soon: true,
-    what: "Una noticia de lo que te interesa y la comentan juntos. Llega pronto.", mascot: { color: C.aqua, mood: "calm" } },
+  { mode: "news", title: "Noticias del día", tag: "Hoy", bg: C.coral, ink: C.bg,
+    what: "Elige un titular de hoy sobre lo que te interesa y platícalo: qué entiendes, qué opinas.", mascot: { color: C.aqua, mood: "calm" } },
   { mode: "situation", title: "Situaciones", tag: "Trabajo", bg: C.bg, ink: C.white,
     what: "Un momento real de tu trabajo: un standup, explicar un bug, pedir más tiempo.", mascot: { color: C.coral, mood: "smile" } },
   { mode: "story", title: "Cuenta una historia", tag: "4/3/2", bg: C.aqua, ink: C.bg,
@@ -34,14 +34,30 @@ export default function Practice() {
   const nav = useNavigate();
   const [minutes, setMinutes] = useState(15);
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState("structures");
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState(params.get("modo") ?? "structures");
+  const [news, setNews] = useState<NewsItem[] | null>(null);
+  const [pick, setPick] = useState<string | null>(params.get("noticia"));
+
+  useEffect(() => {
+    if (open !== "news" || news) return;
+    api<NewsItem[]>("/v1/news")
+      .then((n) => {
+        setNews(n.slice(0, 2));
+        setPick((p) => p ?? n[0]?.id ?? null);
+      })
+      .catch(() => setNews([]));
+  }, [open, news]);
 
   const go = async (mode: string) => {
     setBusy(true);
     try {
       // Let the card animation play while the session is created, so the jump feels like one motion.
       const [s] = await Promise.all([
-        api<PracticeSession>("/v1/sessions", { method: "POST", json: { mode, planned_minutes: minutes } }),
+        api<PracticeSession>("/v1/sessions", {
+          method: "POST",
+          json: { mode, planned_minutes: minutes, plan: mode === "news" && pick ? { news_id: pick } : {} },
+        }),
         new Promise((r) => setTimeout(r, 380)),
       ]);
       nav(`/sesion/${s.id}`);
@@ -87,7 +103,19 @@ export default function Practice() {
               </span>
               {isOpen && (
                 <span className="reveal">
-                  <span style={{ fontSize: 16, lineHeight: 1.4, maxWidth: 300 }}>{d.what}</span>
+                  {!(d.mode === "news" && news?.length) && <span style={{ fontSize: 16, lineHeight: 1.4, maxWidth: 300 }}>{d.what}</span>}
+                  {d.mode === "news" && (
+                    <span style={{ display: "flex", flexDirection: "column", gap: 8 }} onClick={(e) => e.stopPropagation()}>
+                      {news === null && <span className="mono" style={{ opacity: 0.7 }}>Buscando titulares…</span>}
+                      {news?.length === 0 && <span style={{ fontSize: 15 }}>No encontré titulares ahora. Si empiezas, platicamos de lo que tú quieras.</span>}
+                      {news?.map((n) => (
+                        <button key={n.id} type="button" className={`headline${pick === n.id ? " on" : ""}`} onClick={() => setPick(n.id)}>
+                          <span className="headline-title">{n.title}</span>
+                          <span className="mono" style={{ fontSize: 10, opacity: 0.7 }}>{n.domain}</span>
+                        </button>
+                      ))}
+                    </span>
+                  )}
                   {d.chips && (
                     <span className="chips" style={{ gap: 8 }}>
                       {d.chips.map((c, k) => (

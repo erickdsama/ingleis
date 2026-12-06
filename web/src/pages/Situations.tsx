@@ -5,17 +5,18 @@ import { BottomNav, C, Round, TopTitle } from "../components/ui";
 import "../skills.css";
 
 type Item = { id: string; title: string; who: string; minutes: number };
+type Data = { role: string; personal: Item[]; writing: boolean; items: Item[] };
 const BG = [C.aqua, C.coral, C.mustard, C.periwinkle];
 
 /** Work situations to role-play, worded for your job, or one you describe. */
 export default function Situations() {
   const nav = useNavigate();
-  const [data, setData] = useState<{ role: string; items: Item[] } | null>(null);
+  const [data, setData] = useState<Data | null>(null);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ role: string; items: Item[] }>("/v1/situations").then(setData).catch(() => setData({ role: "", items: [] }));
+    api<Data>("/v1/situations").then(setData).catch(() => setData({ role: "", personal: [], writing: false, items: [] }));
   }, []);
 
   const go = async (key: string, plan: Record<string, string>, minutes: number) => {
@@ -32,6 +33,31 @@ export default function Situations() {
     <main className="screen">
       <TopTitle title="En el trabajo" />
       {data?.role && <p className="lead" style={{ marginTop: -6 }}>Pensadas para tu trabajo: {data.role}.</p>}
+      {data && (data.personal.length > 0 || data.writing) && (
+        <span className="section-label">Escritas para ti · con tus errores recientes</span>
+      )}
+      {data?.writing && (
+        <div className="card dashed" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <span className="dots"><i style={{ background: C.coral }} /><i style={{ background: C.mustard }} /><i style={{ background: C.aqua }} /></span>
+          <span style={{ fontSize: 14 }}>Estoy escribiendo situaciones para ti. Tardan un minuto; mientras, elige una de abajo.</span>
+        </div>
+      )}
+      {data?.personal.map((it) => (
+        <button
+          key={it.id}
+          className="tip-row"
+          disabled={busy !== null}
+          onClick={() => void go(it.id, { situation: it.id }, it.minutes)}
+          style={{ background: C.white, color: C.bg, border: 0, textAlign: "left", opacity: busy && busy !== it.id ? 0.5 : 1 }}
+        >
+          <span>
+            <span className="name">{it.title}</span>
+            <span className="sub" style={{ display: "block", opacity: 0.8 }}>{busy === it.id ? "Preparando…" : it.who}</span>
+          </span>
+          <span className="mono" style={{ flex: "none" }}>{it.minutes} min</span>
+        </button>
+      ))}
+      {data && data.personal.length > 0 && <span className="section-label">Clásicas</span>}
       {data?.items.map((it, k) => {
         const bg = k < BG.length ? BG[k] : C.surface;
         const dark = bg === C.surface || bg === C.periwinkle;
@@ -47,7 +73,7 @@ export default function Situations() {
               <span className="name">{it.title}</span>
               <span className="sub" style={{ display: "block", opacity: 0.8 }}>{busy === it.id ? "Preparando…" : it.who}</span>
             </span>
-            <span className="mono">{it.minutes} min</span>
+            <span className="mono" style={{ flex: "none" }}>{it.minutes} min</span>
           </button>
         );
       })}

@@ -8,7 +8,7 @@ from typing import Any, Literal
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -17,7 +17,7 @@ from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
 from ..say_it import compare, words
 from .sessions import EXT
-from ..models import Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
+from ..models import AudioChunk, Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
 from ..session_state import now
 from .sessions import start_evaluation
 
@@ -44,6 +44,8 @@ class ReviewItemOut(BaseModel):
     step: int
     reps: int
     due_at: Any
+    # The learner's own recording of this moment can be replayed (GET /review/{id}/audio).
+    has_audio: bool = False
 
 
 def _item_out(it: ReviewItem, names: dict[str, str]) -> ReviewItemOut:
@@ -138,9 +140,51 @@ def review_deck(user: CurrentUser, db: DB, limit: int = Query(20, ge=1, le=50)):
     due = db.scalar(select(func.count()).select_from(due_q.subquery())) or 0
     items = db.scalars(due_q.order_by(ReviewItem.due_at, ReviewItem.severity.desc()).limit(limit)).all()
     names = _skill_names(db)
-    return ReviewDeckOut(
-        due=due, active=counts.get("active", 0), mastered=counts.get("mastered", 0), items=[_item_out(i, names) for i in items]
+    sids = {i.session_id for i in items if i.session_id}
+    with_audio = set(db.scalars(select(AudioChunk.session_id).where(AudioChunk.session_id.in_(sids)).distinct())) if sids else set()
+    out = [_item_out(i, names).model_copy(update={"has_audio": i.session_id in with_audio}) for i in items]
+    return ReviewDeckOut(due=due, active=counts.get("active", 0), mastered=counts.get("mastered", 0), items=out)
+
+
+CLIP_BEFORE_MS = 1200
+CLIP_MS = 6500
+
+
+def fetch_clip(files: list[str], offset_ms: int, duration_ms: int) -> bytes:
+    """A WAV piece of the learner's recording from the audio service. Split out for tests."""
+    r = httpx.post(
+        f"{get_settings().audio_url}/v1/clip",
+        json={"files": files, "offset_ms": offset_ms, "duration_ms": duration_ms},
+        timeout=30,
     )
+    r.raise_for_status()
+    return r.content
+
+
+@router.get("/review/{item_id}/audio")
+def review_audio(item_id: uuid.UUID, user: CurrentUser, db: DB):
+    """What the learner actually said: ~6 s of their own microphone around the correction."""
+    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    chunks = db.scalars(
+        select(AudioChunk).where(AudioChunk.session_id == it.session_id).order_by(AudioChunk.segment, AudioChunk.seq)
+    ).all() if it.session_id else []
+    # The segment the moment falls in: the last one that started before it.
+    starts = sorted({c.segment_start_ms: c.segment for c in chunks}.items())
+    seg = next((sg for st, sg in reversed(starts) if st <= it.t_ms), None)
+    if seg is None:
+        raise api_error(404, "no_audio", "No recording for this correction")
+    seg_chunks = [c for c in chunks if c.segment == seg]
+    start = seg_chunks[0].segment_start_ms
+    files = [f"{user.id}/{it.session_id}/{Path(c.path).name}" for c in seg_chunks]
+    try:
+        data = fetch_clip(files, max(0, it.t_ms - start - CLIP_BEFORE_MS), CLIP_MS)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
+            raise api_error(404, "no_audio", "Recording no longer available")
+        raise api_error(503, "audio_unavailable", "Could not cut the clip right now")
+    except httpx.HTTPError:
+        raise api_error(503, "audio_unavailable", "Could not cut the clip right now")
+    return Response(content=data, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})
 
 
 class ReviewIn(BaseModel):

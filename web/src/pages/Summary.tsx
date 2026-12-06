@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, api, type Evaluation, type PracticeSession } from "../api/client";
+import { ApiError, api, type Evaluation, type PracticeSession, type Skill } from "../api/client";
 import { BottomNav, Cta, Icon, Mascot, Round, TopTitle, C } from "../components/ui";
+import "../skills.css";
 
 function mins(ms: number) {
   return (ms / 60000).toFixed(1).replace(/\.0$/, "");
@@ -166,6 +167,8 @@ export default function Summary() {
         </div>
       )}
 
+      {c && <SkillsUp scores={c.skills ?? []} />}
+
       {fixes.length > 0 && (
         <Link to="/repaso" className="card white" style={{ gap: 10 }}>
           <span className="row between">
@@ -231,5 +234,34 @@ export default function Summary() {
       {fixes.length > 0 && <Cta to="/repaso">Repasar mis arreglos</Cta>}
       <BottomNav />
     </main>
+  );
+}
+
+/** Skills that went well in this session (evaluator score 4-5 of 5), each linking to its map entry. */
+function SkillsUp({ scores }: { scores: { key: string; score: number }[] }) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  const good = scores.filter((k) => k.score >= 4).sort((a, b) => b.score - a.score).slice(0, 3);
+  useEffect(() => {
+    if (!good.length) return;
+    api<Skill[]>("/v1/skills")
+      .then((all) => setNames(Object.fromEntries(all.map((k) => [k.key, k.name.split(" (")[0]]))))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [good.length]);
+  if (!good.length) return null;
+  return (
+    <div className="card periwinkle" style={{ gap: 10 }}>
+      <span className="row between">
+        <span className="mono">Te salió bien hoy</span>
+        <Icon name="stats" size={18} />
+      </span>
+      <span style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {good.map((k) => (
+          <Link key={k.key} to={`/habilidades/${k.key}`} className="skill-chip" style={{ background: C.white, color: C.bg, display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {names[k.key] ?? k.key.replace(/_/g, " ")} <span style={{ color: C.periwinkle }}>↑</span>
+          </Link>
+        ))}
+      </span>
+    </div>
   );
 }

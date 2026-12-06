@@ -97,6 +97,73 @@ async fn analyze(
     res.map(Json)
 }
 
+#[derive(Deserialize)]
+pub struct ClipRequest {
+    /// Storage keys of one segment's chunks, in order.
+    pub files: Vec<String>,
+    /// Where the clip starts inside that segment, and how long it lasts.
+    pub offset_ms: u64,
+    pub duration_ms: u64,
+}
+
+const MAX_CLIP_MS: u64 = 15_000;
+
+/// A short piece of the learner's own recording, as 16 kHz mono WAV (plays on every browser),
+/// so review can replay what they actually said.
+async fn clip(State(st): State<AppState>, Json(req): Json<ClipRequest>) -> Result<Response, ApiError> {
+    let res = tokio::task::spawn_blocking(move || run_clip(&st, req))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "panic".into(), e.to_string()))??;
+    Ok(([(axum::http::header::CONTENT_TYPE, "audio/wav")], res).into_response())
+}
+
+fn run_clip(st: &AppState, req: ClipRequest) -> Result<Vec<u8>, ApiError> {
+    let mut media = Vec::new();
+    for key in &req.files {
+        let path = safe_join(&st.storage_dir, key)
+            .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), key.clone()))?;
+        let bytes = std::fs::read(&path)
+            .map_err(|e| ApiError(StatusCode::NOT_FOUND, "missing_file".into(), format!("{key}: {e}")))?;
+        media.extend_from_slice(&bytes);
+    }
+    if media.is_empty() {
+        return Err(ApiError(StatusCode::NOT_FOUND, "missing_file".into(), "no audio".into()));
+    }
+    let samples = decode::to_pcm16k(&media)
+        .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
+    Ok(wav(slice_ms(&samples, req.offset_ms, req.duration_ms.min(MAX_CLIP_MS))))
+}
+
+fn slice_ms(samples: &[f32], offset_ms: u64, duration_ms: u64) -> &[f32] {
+    let per_ms = decode::SAMPLE_RATE as u64 / 1000;
+    let a = ((offset_ms * per_ms) as usize).min(samples.len());
+    let b = (a + (duration_ms * per_ms) as usize).min(samples.len());
+    &samples[a..b]
+}
+
+/// 16-bit PCM WAV.
+fn wav(samples: &[f32]) -> Vec<u8> {
+    let data_len = (samples.len() * 2) as u32;
+    let rate = decode::SAMPLE_RATE;
+    let mut out = Vec::with_capacity(44 + data_len as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples {
+        out.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+    }
+    out
+}
+
 fn run_analysis(st: &AppState, req: AnalyzeRequest) -> Result<AnalyzeResponse, ApiError> {
     let mut words = Vec::new();
     let mut segments = Vec::new();
@@ -170,6 +237,7 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/health", get(health))
         .route("/v1/analyze", post(analyze))
+        .route("/v1/clip", post(clip))
         .with_state(state);
     let addr: SocketAddr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8090".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
@@ -189,6 +257,17 @@ mod tests {
         assert!(!excluded(&w(2000, 2400), &r));
         assert!(excluded(&w(800, 1400), &r)); // middle at 1100
         assert!(!excluded(&w(500, 900), &[]));
+    }
+
+    #[test]
+    fn clip_is_a_valid_wav_slice() {
+        let samples = vec![0.5f32; 16_000 * 3];
+        let part = slice_ms(&samples, 1000, 1500);
+        assert_eq!(part.len(), 24_000);
+        assert_eq!(slice_ms(&samples, 5000, 1000).len(), 0);
+        let w = wav(part);
+        assert_eq!(&w[0..4], b"RIFF");
+        assert_eq!(w.len(), 44 + 48_000);
     }
 
     #[test]

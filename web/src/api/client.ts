@@ -148,6 +148,7 @@ export interface ReviewItem {
   step: number;
   reps: number;
   due_at: string;
+  has_audio?: boolean;
 }
 
 export interface Delivery {

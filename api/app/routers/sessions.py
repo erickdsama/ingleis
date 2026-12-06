@@ -12,8 +12,9 @@ from .. import catalog, queue, voice
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
 from ..budget import month_spend
-from ..models import AudioChunk, Evaluation, PracticeSession, Profile, SessionEvent, UsageRecord
+from ..models import AudioChunk, Evaluation, PersonalScenario, PracticeSession, Profile, SessionEvent, UsageRecord
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
+from .. import personal
 from ..scenarios import custom_situation, plan_for
 from .news import news_plan
 from ..schemas import SessionIn, SessionOut
@@ -35,6 +36,13 @@ def _require_client(s: PracticeSession, client_id: str) -> None:
         raise api_error(409, "session_open_elsewhere", "This session is open on another device or tab")
 
 
+def _personal(db, user, pid: str) -> PersonalScenario:
+    try:
+        return get_owned(db, PersonalScenario, uuid.UUID(pid), user, "Scenario")
+    except ValueError:
+        raise api_error(404, "not_found", "Scenario not found")
+
+
 @router.post("/sessions", response_model=SessionOut, status_code=201)
 def create_session(body: SessionIn, user: CurrentUser, db: DB):
     """Creates a session. Without a plan, the server picks one for the mode from the profile."""
@@ -47,6 +55,10 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         plan = news_plan(db, user, interests, body.plan.get("news_id"))
         if plan is None:
             mode, plan = "free", plan_for("free", role=role, interests=interests)
+    elif mode == "situation" and set(body.plan) == {"situation"} and str(body.plan["situation"]).startswith("personal:"):
+        ps = _personal(db, user, str(body.plan["situation"]).removeprefix("personal:"))
+        plan = personal.plan_from(ps)
+        ps.used_at = now()
     elif mode == "situation" and set(body.plan) == {"situation"}:
         plan = plan_for(mode, role=role, interests=interests, situation=str(body.plan["situation"]))
     elif mode == "situation" and set(body.plan) == {"custom"}:
@@ -59,6 +71,11 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         plan = plan_for(mode, role=role, interests=interests, structure=str(body.plan["skill"]))
     else:
         plan = body.plan or plan_for(mode, role=role, interests=interests)
+        if mode == "situation" and plan.get("personal_id"):
+            # Today's suggestion: rebuild from our row so the scene can't be edited client-side.
+            ps = _personal(db, user, str(plan["personal_id"]))
+            plan = personal.plan_from(ps)
+            ps.used_at = now()
     minutes = 5 if mode == "diagnostic" else body.planned_minutes
     s = PracticeSession(user_id=user.id, mode=mode, planned_minutes=minutes, plan=plan)
     db.add(s)

@@ -11,7 +11,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import catalog, scenarios
-from .models import PracticeSession, Profile, ReviewItem, Skill, SkillScore
+from .models import PersonalScenario, PracticeSession, Profile, ReviewItem, Skill, SkillScore
+from .personal import plan_from
 from .schemas import TodayOut
 from .session_state import now
 
@@ -73,6 +74,22 @@ def today(db: Session, profile: Profile) -> TodayOut:
                 reviews=reviews,
                 plan=plan,
             )
+
+    mine = db.scalars(
+        select(PersonalScenario)
+        .where(PersonalScenario.user_id == profile.user_id, PersonalScenario.used_at.is_(None))
+        .order_by(PersonalScenario.created_at.desc())
+        .limit(1)
+    ).first()
+    if mine:
+        return TodayOut(
+            mode="situation",
+            minutes=profile.daily_minutes,
+            title=mine.title,
+            detail=f"Escrita para ti: {mine.who_es}.",
+            reviews=reviews,
+            plan=plan_from(mine),
+        )
 
     goal = next((g["label"].lower() for g in catalog.GOALS if g["id"] == profile.goal), profile.goal_detail or "tu trabajo")
     return TodayOut(

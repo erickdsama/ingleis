@@ -251,3 +251,31 @@ class NewsFetch(Base):
     topic: Mapped[str] = mapped_column(String(40), primary_key=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ok: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class PersonalScenario(Base):
+    """A work situation Claude wrote for this learner from their job, interests and recent mistakes.
+    Written in batches by the worker (plan_scenarios); shown first in the situations list."""
+
+    __tablename__ = "personal_scenarios"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    title: Mapped[str] = mapped_column(String(80))
+    who_es: Mapped[str] = mapped_column(String(80))
+    minutes: Mapped[int] = mapped_column(Integer, default=15)
+    # Instructions for the voice partner, in English.
+    scenario: Mapped[str] = mapped_column(Text)
+    # Skill keys the scene makes the learner use.
+    skills: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    model: Mapped[str | None] = mapped_column(String(64))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()
+
+
+class ScenarioRequest(Base):
+    """When a new batch of personal scenarios was last asked for, so opening the app doesn't
+    queue a Claude call every time."""
+
+    __tablename__ = "scenario_requests"
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

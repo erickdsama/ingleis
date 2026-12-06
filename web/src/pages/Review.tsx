@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type ReviewDeck, type ReviewItem, type SayResult } from "../api/client";
 import { Clip } from "../lib/clip";
+import { auth } from "../lib/auth";
 import { tipFor } from "../lib/tips";
 import { Link } from "react-router-dom";
 import { BottomNav, Cta, Icon, Mascot, TopTitle, C } from "../components/ui";
@@ -154,9 +155,12 @@ export default function Review() {
               it.reps > 0 && <span className="mono">{it.reps}ª vez</span>
             )}
           </span>
-          <div style={{ background: "rgba(28,28,28,0.08)", borderRadius: 20, padding: "12px 14px" }}>
-            <span className="mono" style={{ fontSize: 11 }}>Dijiste</span>
-            <p style={{ textDecoration: "line-through", opacity: 0.6, fontSize: 15 }}>{it.said}</p>
+          <div style={{ background: "rgba(28,28,28,0.08)", borderRadius: 20, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+            {it.has_audio && <PlayOwn key={it.id} itemId={it.id} />}
+            <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+              <span className="mono" style={{ fontSize: 11 }}>Dijiste</span>
+              <p style={{ textDecoration: "line-through", opacity: 0.6, fontSize: 15 }}>{it.said}</p>
+            </span>
           </div>
           <span className="mono">Mejor</span>
           {revealed ? (
@@ -275,5 +279,52 @@ function FlagSheet({ onPick, onClose }: { onPick: (reason: string) => void; onCl
         </Cta>
       </div>
     </div>
+  );
+}
+
+/** Plays the learner's own recording of this moment (cut by the server around the correction). */
+function PlayOwn({ itemId }: { itemId: string }) {
+  const [state, setState] = useState<"idle" | "loading" | "playing" | "error">("idle");
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const url = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+      if (url.current) URL.revokeObjectURL(url.current);
+    },
+    [],
+  );
+  const play = async () => {
+    if (state === "playing") {
+      audio.current?.pause();
+      setState("idle");
+      return;
+    }
+    try {
+      if (!url.current) {
+        setState("loading");
+        const r = await fetch(`/v1/review/${itemId}/audio`, { headers: { Authorization: `Bearer ${auth.token() ?? ""}` } });
+        if (!r.ok) throw new Error(String(r.status));
+        url.current = URL.createObjectURL(await r.blob());
+        audio.current = new Audio(url.current);
+        audio.current.onended = () => setState("idle");
+      }
+      await audio.current!.play();
+      setState("playing");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void play()}
+      disabled={state === "loading" || state === "error"}
+      aria-label={state === "error" ? "Audio no disponible" : "Oír lo que dijiste"}
+      title={state === "error" ? "Audio no disponible" : "Oír lo que dijiste"}
+      style={{ width: 40, height: 40, borderRadius: 20, border: 0, flex: "none", background: C.bg, color: C.white, display: "flex", alignItems: "center", justifyContent: "center", opacity: state === "error" ? 0.35 : 1 }}
+    >
+      <Icon name={state === "playing" ? "pause" : "play"} size={16} stroke={2.4} />
+    </button>
   );
 }

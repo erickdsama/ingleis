@@ -48,7 +48,12 @@ def update_profile(body: ProfileIn, user: CurrentUser, db: DB):
 
 @router.get("/today", response_model=TodayOut)
 def today(user: CurrentUser, db: DB):
-    return planner.today(db, _profile(db, user))
+    from .. import personal
+
+    p = _profile(db, user)
+    db.commit()
+    personal.maybe_request(db, user)
+    return planner.today(db, p)
 
 
 @router.get("/situations")
@@ -56,9 +61,17 @@ def situations(user: CurrentUser, db: DB):
     """Work situations to pick from, worded for the learner's role."""
     from ..scenarios import SITUATIONS
 
+    from .. import personal
+
     role = _profile(db, user).role or "professional"
+    db.commit()
+    queued = personal.maybe_request(db, user)
+    mine = personal.fresh(db, user)
     return {
         "role": role,
+        # Written by Claude for this learner; empty until the first batch arrives.
+        "personal": [{"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes} for p in mine],
+        "writing": not mine and (queued or personal.pending(db, user)),
         "items": [{"id": s["id"], "title": s["title"], "who": s["who_es"], "minutes": s["minutes"]} for s in SITUATIONS],
     }
 

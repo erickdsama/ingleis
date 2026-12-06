@@ -51,3 +51,12 @@ def enqueue(db: Session, args) -> None:
             ),
         ),
     )
+
+
+@dataclass
+class PlanScenariosArgs:
+    user_id: str
+    kind: str = "plan_scenarios"
+
+    def to_json(self) -> str:
+        return json.dumps({"user_id": self.user_id})

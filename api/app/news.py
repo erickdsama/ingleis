@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
 from urllib.parse import urlparse
@@ -36,6 +37,9 @@ REFRESH = timedelta(hours=3)
 RETRY_AFTER_FAILURE = timedelta(minutes=30)
 MAX_AGE = timedelta(hours=48)
 PER_TOPIC = 3
+# GDELT answers 429 to more than one request every 5 s, and we fetch several topics in a row.
+GDELT_GAP_S = 5.5
+_gdelt_last = 0.0
 
 # Keywords per interest id (catalog.INTERESTS). GDELT OR blocks can't nest; keep them flat.
 QUERIES: dict[str, str] = {
@@ -63,6 +67,9 @@ def gdelt_query(topic: str) -> str:
 
 def fetch_gdelt(topic: str, client: httpx.Client | None = None) -> list[dict]:
     """Returns [{title, url, domain, published_at}] for one interest."""
+    global _gdelt_last
+    time.sleep(max(0.0, _gdelt_last + GDELT_GAP_S - time.monotonic()))
+    _gdelt_last = time.monotonic()
     params = {
         "query": gdelt_query(topic),
         "mode": "artlist",

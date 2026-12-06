@@ -83,7 +83,7 @@ export default function Review() {
     return (
       <main className="screen">
         <TopTitle title="Repaso" />
-        <div className="card aqua" style={{ flex: "1 1 auto", borderRadius: 30, padding: 22, justifyContent: "space-between", minHeight: 360 }}>
+        <div className="card aqua big" style={{ flex: "1 1 auto", justifyContent: "space-between", minHeight: 360 }}>
           <span className="mono">{done ? `Listo · ${done} repasados` : deck.active ? "Nada pendiente hoy" : "Todavía nada"}</span>
           <span className="h-xl">{done ? "¡Repaso hecho!" : deck.active ? "Vas al día" : "Aquí van tus correcciones"}</span>
           <p style={{ fontSize: 15 }}>
@@ -108,7 +108,7 @@ export default function Review() {
         </span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", flex: "1 1 auto" }}>
-        <div className="card aqua" style={{ borderRadius: 30, padding: 20, gap: 14, flex: "1 1 auto", position: "relative", zIndex: 3 }}>
+        <div className="card aqua big" style={{ gap: 14, flex: "1 1 auto", position: "relative", zIndex: 3 }}>
           <span className="row between">
             <span className="mono">{done + 1} · {it.skill_name ?? it.category}</span>
             {it.reps > 0 && <span className="mono">{it.reps}ª vez</span>}
@@ -148,7 +148,7 @@ export default function Review() {
           ) : (
             <button
               onClick={() => setRevealed(true)}
-              style={{ flex: "1 1 auto", minHeight: 140, border: "2px dashed rgba(28,28,28,0.35)", borderRadius: 22, background: "transparent", color: C.bg, fontSize: 15, padding: 16 }}
+              style={{ flex: "1 1 auto", minHeight: 110, border: "2px dashed rgba(28,28,28,0.35)", borderRadius: 22, background: "transparent", color: C.bg, fontSize: 15, padding: 16 }}
             >
               Dilo tú primero, en voz alta, como lo dirías bien.
               <br />
@@ -161,7 +161,7 @@ export default function Review() {
           </span>
         </div>
         {queue.slice(1, 3).map((n, i) => (
-          <div key={n.id} className="card" style={{ background: PEEK[i], marginTop: -26, paddingTop: 36, borderRadius: "0 0 26px 26px", zIndex: 2 - i }}>
+          <div key={n.id} className="card peek" style={{ background: PEEK[i], marginTop: -26, paddingTop: 36, borderRadius: "0 0 26px 26px", zIndex: 2 - i }}>
             <span className="row between">
               <span className="h-sm" style={{ fontSize: 20 }}>{done + 2 + i} · {n.better.length > 28 ? n.better.slice(0, 28) + "…" : n.better}</span>
               <span className="mono">{n.skill_name ?? n.category}</span>
@@ -185,6 +185,7 @@ export default function Review() {
       >
         ⚑ ¿Esto no era un error? Quítalo
       </button>
+      <BottomNav />
     </main>
   );
 }

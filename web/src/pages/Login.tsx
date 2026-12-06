@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api/client";
-import { Cta, Mascot, C } from "../components/ui";
+import { Cta, Mascot, TopTitle, C } from "../components/ui";
 import { auth } from "../lib/auth";
 
 const ERRORS: Record<string, string> = {
@@ -37,8 +37,8 @@ export default function Login() {
 
   return (
     <main className="screen">
-      <span className="h-sm" style={{ letterSpacing: "0.04em" }}>Ingleis</span>
-      <div className="card coral" style={{ borderRadius: 30, padding: 22, minHeight: 280, justifyContent: "space-between" }}>
+      <TopTitle title="Ingleis" />
+      <div className="card coral big" style={{ minHeight: 280, justifyContent: "space-between" }}>
         <span className="mono">Tu compañero de inglés</span>
         <span className="h-xl" style={{ fontSize: 56, maxWidth: 260, position: "relative", zIndex: 1 }}>Habla más inglés</span>
         <p style={{ fontSize: 15, maxWidth: 210, position: "relative", zIndex: 1 }}>Te deja hablar, te corrige sin cortarte y aprende de tus errores.</p>

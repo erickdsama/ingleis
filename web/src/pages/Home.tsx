@@ -89,7 +89,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
         </Link>
       ) : null}
 
-      <button className="card coral" onClick={() => void go()} disabled={!today || busy} style={{ minHeight: 280, borderRadius: 30, padding: "18px 18px 16px 20px" }}>
+      <button className="card coral big" onClick={() => void go()} disabled={!today || busy} style={{ minHeight: 280, padding: "18px 18px 16px 20px" }}>
         <span className="row between" style={{ alignItems: "flex-start", width: "100%" }}>
           <span className="mono">{today ? `${MODE_LABEL[today.mode] ?? "Sesión de hoy"} · ${today.minutes} min` : "Sesión de hoy"}</span>
           <Round icon="arrow" size={40} />
@@ -137,7 +137,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
         <Link to={`/practicar?modo=news&noticia=${headline.id}`} className="card periwinkle" style={{ flexDirection: "row", alignItems: "center" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span className="mono">Noticias del día · {headline.domain}</span>
-            <span className="h-sm headline-title" style={{ fontWeight: 700 }}>{headline.title}</span>
+            <span className="h-sm clamp2" style={{ fontSize: 22 }}>{headline.title}</span>
           </span>
           <Round icon="arrow" tone="white" size={40} />
         </Link>

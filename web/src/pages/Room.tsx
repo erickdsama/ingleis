@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, type PracticeSession } from "../api/client";
-import { Cta, Icon, Mascot, Round, Tag, C } from "../components/ui";
+import { BottomNav, Cta, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { SessionEngine } from "../lib/sessionEngine";
 
 const ERRORS: Record<string, string> = {
@@ -48,7 +48,7 @@ export default function Room() {
     return (
       <main className="screen">
         <p className="error">No encontré esta sesión.</p>
-        <Cta to="/" tone="dark" icon={null}>Inicio</Cta>
+        <BottomNav />
       </main>
     );
   if (!session) return <main className="screen" />;
@@ -88,22 +88,19 @@ function Live({ session }: { session: PracticeSession }) {
     const paused = s.phase === "paused";
     return (
       <main className="screen">
-        <div className="row between">
-          <Link to="/" className="mono muted">← Inicio</Link>
-          <span className="mono muted">{paused ? `En pausa · quedan ${fmt(s.remainingMs)}` : label}</span>
-        </div>
+        <span className="mono muted">{paused ? `En pausa · quedan ${fmt(s.remainingMs)}` : label}</span>
         {session.mode === "diagnostic" && !paused ? (
           <>
             <h1 className="h-xl" style={{ fontSize: 56 }}>Hablemos 5 minutos</h1>
             <p className="lead">Sin examen ni calificación. Solo una plática para saber cómo hablas hoy.</p>
             <div className="grid2" style={{ flex: "1 1 auto" }}>
               {DIAGNOSTIC_TOPICS.map((t, i) => (
-                <div key={t.t} className="card" style={{ background: t.bg, color: t.ink ?? C.bg, justifyContent: "space-between", minHeight: 150 }}>
+                <div key={t.t} className="card diag-tile" style={{ background: t.bg, color: t.ink ?? C.bg, justifyContent: "space-between" }}>
                   <span className="mono">0{i + 1}</span>
                   <span className="h-sm">{t.t}</span>
                 </div>
               ))}
-              <div className="card surface" style={{ alignItems: "center", justifyContent: "center", minHeight: 150 }}>
+              <div className="card surface diag-tile" style={{ alignItems: "center", justifyContent: "center" }}>
                 <Mascot color={C.coral} size={100} rotate={-6} mood="oh" />
               </div>
             </div>
@@ -148,14 +145,17 @@ function Live({ session }: { session: PracticeSession }) {
           </>
         )}
         {s.error && <p className="error">{ERRORS[s.error] ?? `Algo falló (${s.error}).`}</p>}
-        <Cta tone="coral" icon="mic" onClick={() => void engine.start(s.error === "session_open_elsewhere")}>
-          {paused ? "Seguir hablando" : s.error === "session_open_elsewhere" ? "Abrirla aquí" : "Empezar a hablar"}
-        </Cta>
+        <div className="sticky-cta">
+          <Cta tone="coral" icon="mic" onClick={() => void engine.start(s.error === "session_open_elsewhere")}>
+            {paused ? "Seguir hablando" : s.error === "session_open_elsewhere" ? "Abrirla aquí" : "Empezar a hablar"}
+          </Cta>
+        </div>
         {paused && (
           <Cta tone="dark" icon={null} onClick={() => void engine.finish()}>
             Terminar aquí
           </Cta>
         )}
+        <BottomNav />
       </main>
     );
   }

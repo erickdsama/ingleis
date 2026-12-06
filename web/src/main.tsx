@@ -57,9 +57,19 @@ function App() {
   );
 }
 
+/** Every screen starts at the top (the browser keeps the old scroll position otherwise). */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
+      <ScrollToTop />
       <Routes>
         <Route path="/login" element={<Login />} />
         {/* Phase 0 lab: no account needed, guarded by LAB_ACCESS_CODE when exposed. */}

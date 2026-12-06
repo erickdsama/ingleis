@@ -76,7 +76,7 @@ export default function Summary() {
       <main className="screen">
         <span className="mono muted">{Math.max(1, Math.round(s.active_ms / 60000))} min · {String(s.plan.title ?? "Sesión")}</span>
         <h1 className="h-xl" style={{ fontSize: 56 }}>¡Buena plática!</h1>
-        <div className="card coral" style={{ flexDirection: "row", alignItems: "center", borderRadius: 30, padding: 20 }}>
+        <div className="card coral big" style={{ flexDirection: "row", alignItems: "center" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span className="mono">Mientras esperas</span>
             <span className="h-md">
@@ -115,7 +115,7 @@ export default function Summary() {
     return (
       <main className="screen">
         {header("Ups")}
-        <div className="card coral" style={{ borderRadius: 30, padding: 22 }}>
+        <div className="card coral big">
           <span className="mono">No se pudo analizar</span>
           <span className="h-md">Tu audio sigue guardado</span>
           <p>Puede ser que el servicio de audio o el evaluador no respondieron. Inténtalo otra vez.</p>
@@ -133,7 +133,7 @@ export default function Summary() {
   return (
     <main className="screen">
       {header("¡Listo!")}
-      <div className="card mustard" style={{ flexDirection: "row", alignItems: "center", borderRadius: 30, padding: 20 }}>
+      <div className="card mustard big" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="mono">{String(s.plan.title ?? "Sesión")} · {Math.max(1, Math.round(s.active_ms / 60000))} min</span>
           <span className="h-md">

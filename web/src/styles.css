@@ -27,6 +27,7 @@ p { margin: 0; line-height: 1.45; }
 
 /* Page: fills the phone, no page-level scroll unless content really needs it. */
 .screen {
+  animation: screen-in 280ms ease-out both;
   max-width: 480px;
   margin: 0 auto;
   min-height: 100dvh;
@@ -227,9 +228,19 @@ a.card:active, button.card:active { transform: scale(0.985); }
 
 /* Stacked practice cards (Practice screen) */
 .deck { display: flex; flex-direction: column; justify-content: flex-end; flex: 1; }
-.deck .card { border-radius: 28px 28px 0 0; height: 92px; flex: none; padding: 18px 20px; box-shadow: 0 -2px 0 rgba(0, 0, 0, 0.08); }
+.deck .card {
+  border-radius: 28px; flex: 0 0 92px; min-height: 92px; padding: 18px 20px; overflow: hidden;
+  box-shadow: 0 -2px 0 rgba(0, 0, 0, 0.08);
+  transition: flex-grow 420ms cubic-bezier(0.2, 0.9, 0.25, 1), transform 180ms ease, opacity 260ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
 .deck .card + .card { margin-top: -26px; }
-.deck .card.last { border-radius: 28px; height: auto; min-height: 210px; flex: 1; }
+.deck .card:not(.last):active { transform: translateY(-6px); }
+.deck .card.last { flex-grow: 1; }
+.deck .card .reveal { display: flex; flex-direction: column; gap: 14px; flex: 1; animation: reveal-in 360ms 120ms ease-out both; }
+@keyframes reveal-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.deck.launching .card:not(.last) { opacity: 0; transform: translateY(-40px); }
+.deck.launching .card.last { transform: scale(1.02); }
 .deck .card.dark { background: var(--dark); color: var(--ink); }
 
 /* Voice room */
@@ -334,3 +345,6 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 .log { font-family: var(--mono); font-size: 12px; display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; }
 .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .list-item:last-child { border-bottom: 0; }
+
+@keyframes screen-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen, .deck .card, .deck .card .reveal { animation: none; transition: none; } }

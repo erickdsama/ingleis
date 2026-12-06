@@ -49,9 +49,12 @@ export default function History() {
       </div>
       {working.length > 0 && (
         <div className="card surface">
-          <span className="mono muted">Lo que más te cuesta</span>
+          <span className="row between">
+            <span className="mono muted">Lo que más te cuesta</span>
+            <Link to="/habilidades" className="mono" style={{ color: C.aqua }}>Ver tu mapa</Link>
+          </span>
           {working.map((k) => (
-            <span key={k.key} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "4px 0" }}>
+            <Link key={k.key} to={`/habilidades/${k.key}`} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "4px 0" }}>
               <span className="row between">
                 <span className="h-sm" style={{ fontSize: 20 }}>{k.name}</span>
                 <span className="mono muted">{Math.round(k.score ?? 0)}</span>
@@ -59,9 +62,17 @@ export default function History() {
               <span style={{ height: 6, borderRadius: 3, background: "#3a3a3a", overflow: "hidden" }}>
                 <span style={{ display: "block", height: "100%", width: `${k.score}%`, background: (k.score ?? 0) < 50 ? C.coral : (k.score ?? 0) < 75 ? C.mustard : C.aqua }} />
               </span>
-            </span>
+            </Link>
           ))}
         </div>
+      )}
+      {working.length === 0 && skills.some((k) => k.level !== "unseen") && (
+        <Link to="/habilidades" className="card surface">
+          <span className="row between">
+            <span className="mono muted">Tus habilidades</span>
+            <span className="mono" style={{ color: C.aqua }}>Ver tu mapa</span>
+          </span>
+        </Link>
       )}
       {items && items.length === 0 && (
         <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "flex-end" }}>

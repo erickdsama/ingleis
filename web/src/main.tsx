@@ -4,6 +4,10 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import "./styles.css";
 import { api, type UserProfile } from "./api/client";
 import { auth } from "./lib/auth";
+import Skills from "./pages/Skills";
+import SkillDetail from "./pages/SkillDetail";
+import Tips from "./pages/Tips";
+import TipPage from "./pages/TipPage";
 import History from "./pages/History";
 import Home from "./pages/Home";
 import Lab from "./pages/Lab";
@@ -42,6 +46,10 @@ function App() {
       <Route path="/practicar" element={<Practice />} />
       <Route path="/repaso" element={<Review />} />
       <Route path="/historial" element={<History />} />
+      <Route path="/habilidades" element={<Skills />} />
+      <Route path="/habilidades/:key" element={<SkillDetail />} />
+      <Route path="/tips" element={<Tips />} />
+      <Route path="/tips/:id" element={<TipPage />} />
       <Route path="/sesion/:id" element={<Room />} />
       <Route path="/sesion/:id/resumen" element={<Summary />} />
       <Route path="*" element={<Navigate to="/" replace />} />

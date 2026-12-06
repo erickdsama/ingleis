@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type ReviewDeck, type ReviewItem, type SayResult } from "../api/client";
 import { Clip } from "../lib/clip";
+import { tipFor } from "../lib/tips";
+import { Link } from "react-router-dom";
 import { BottomNav, Cta, Icon, Mascot, TopTitle, C } from "../components/ui";
 
 const PEEK = [C.mustard, C.coral];
@@ -111,7 +113,13 @@ export default function Review() {
         <div className="card aqua" style={{ borderRadius: 30, padding: 20, gap: 14, flex: "1 1 auto", position: "relative", zIndex: 3 }}>
           <span className="row between">
             <span className="mono">{done + 1} · {it.skill_name ?? it.category}</span>
-            {it.reps > 0 && <span className="mono">{it.reps}ª vez</span>}
+            {tipFor(it.skill_key) ? (
+              <Link to={`/tips/${tipFor(it.skill_key)!.id}`} className="mono" style={{ background: C.bg, color: C.white, borderRadius: 14, padding: "6px 10px", textTransform: "none" }}>
+                Ver la regla
+              </Link>
+            ) : (
+              it.reps > 0 && <span className="mono">{it.reps}ª vez</span>
+            )}
           </span>
           <div style={{ background: "rgba(28,28,28,0.08)", borderRadius: 20, padding: "12px 14px" }}>
             <span className="mono" style={{ fontSize: 11 }}>Dijiste</span>

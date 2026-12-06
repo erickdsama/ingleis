@@ -201,6 +201,15 @@ export interface Skill {
   samples: number;
   errors: number;
   due_reviews: number;
+  level: "unseen" | "new" | "practicing" | "mastered";
+  active_items: number;
+  last_seen_at: string | null;
+  last_said: string | null;
+}
+
+export interface SkillDetail extends Skill {
+  uses: { session_id: string; date: string; title: string; score: number; evidence: string | null }[];
+  sentences: { id: string; said: string; better: string; why: string; status: string; date: string; session_title: string | null }[];
 }
 
 export interface Progress {

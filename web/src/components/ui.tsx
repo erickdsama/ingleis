@@ -1,7 +1,7 @@
 /** Building blocks of the "Tarjetas" look: speech-bubble mascots, round icon buttons, pill CTAs,
  * the step bar and the bottom navigation. Sizes and colors follow the approved canvas (rows G-J). */
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 export const C = {
   bg: "#1C1C1C",
@@ -186,10 +186,13 @@ export function BottomNav() {
     { to: "/repaso", icon: "review", label: "Repaso" },
     { to: "/historial", icon: "stats", label: "Progreso" },
   ];
+  // Skills and grammar tips live under Progreso.
+  const { pathname } = useLocation();
+  const section = /^\/(habilidades|tips)(\/|$)/.test(pathname) ? "/historial" : null;
   return (
     <nav className="bottom-nav">
       {items.map((it) => (
-        <NavLink key={it.to} to={it.to} end aria-label={it.label} className={({ isActive }) => (isActive ? "on" : "")}>
+        <NavLink key={it.to} to={it.to} end aria-label={it.label} className={({ isActive }) => (isActive || section === it.to ? "on" : "")}>
           <Icon name={it.icon} size={22} stroke={2} />
         </NavLink>
       ))}

@@ -151,3 +151,35 @@ def test_results_are_private(api, auth):
     assert api.get(f"/v1/sessions/{sid}/evaluation", headers=other).status_code == 404
     assert api.post(f"/v1/review/{item['id']}", json={"result": "good"}, headers=other).status_code == 404
     assert api.get("/v1/review", headers=other).json()["due"] == 0
+
+
+def test_skill_levels_detail_and_drill(api, auth):
+    onboarded(api, auth)
+    sid = finished_session(api, auth)
+    worker_done(sid, corrections=[("articles", "I am engineer.", "I am an engineer."), ("articles", "The life is hard.", "Life is hard.")], scores={"articles": 40.0, "connectors": 90.0})
+    with SessionLocal() as db:
+        ev = db.get(Evaluation, uuid.UUID(sid))
+        ev.content = {**ev.content, "skills": [{"key": "articles", "score": 2, "evidence_es": "Faltó 'an'."}, {"key": "connectors", "score": 5}]}
+        db.add(SkillScore(user_id=ev.user_id, skill_key="questions", score=60.0, samples=1, errors=0))
+        db.commit()
+
+    skills = {s["key"]: s for s in api.get("/v1/skills", headers=auth).json()}
+    assert skills["articles"]["level"] == "practicing" and skills["articles"]["active_items"] == 2
+    assert skills["articles"]["last_said"] in {"I am engineer.", "The life is hard."}
+    assert skills["connectors"]["level"] == "mastered"
+    assert skills["questions"]["level"] == "new"
+    assert skills["past_simple"]["level"] == "unseen"
+
+    d = api.get("/v1/skills/articles", headers=auth).json()
+    assert [u["score"] for u in d["uses"]] == [2] and d["uses"][0]["evidence"] == "Faltó 'an'."
+    assert len(d["sentences"]) == 2 and d["sentences"][0]["session_title"]
+    # A flagged correction is not "your sentence" any more.
+    api.post(f"/v1/review/{d['sentences'][0]['id']}/flag", json={"reason": "fine"}, headers=auth)
+    assert len(api.get("/v1/skills/articles", headers=auth).json()["sentences"]) == 1
+    assert api.get("/v1/skills/nope", headers=auth).status_code == 404
+
+    # Any skill can be drilled, not only the ones with a written structure.
+    s = api.post("/v1/sessions", json={"mode": "structures", "plan": {"skill": "articles"}}, headers=auth).json()
+    assert s["plan"]["skills"] == ["articles"] and s["plan"]["title"] == "Artículos"
+    s = api.post("/v1/sessions", json={"mode": "structures", "plan": {"skill": "present_perfect"}}, headers=auth).json()
+    assert s["plan"]["skills"] == ["present_perfect"]

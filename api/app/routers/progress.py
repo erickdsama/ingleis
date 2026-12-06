@@ -184,6 +184,21 @@ def flag_item(item_id: uuid.UUID, body: FlagIn, user: CurrentUser, db: DB):
     return _item_out(it, _skill_names(db))
 
 
+MASTERED_FROM = 75.0
+
+
+def skill_level(score: float | None, samples: int, errors: int, active: int) -> str:
+    """Where a skill sits on the map. unseen: never came up. new: came up once, cleanly.
+    practicing: weak score or corrections still in review. mastered: strong and nothing pending."""
+    if score is None or samples == 0:
+        return "unseen"
+    if active == 0 and score >= MASTERED_FROM:
+        return "mastered"
+    if samples == 1 and errors == 0 and active == 0:
+        return "new"
+    return "practicing"
+
+
 class SkillOut(BaseModel):
     key: str
     kind: str
@@ -194,22 +209,35 @@ class SkillOut(BaseModel):
     samples: int
     errors: int
     due_reviews: int
+    level: str = "unseen"  # unseen | new | practicing | mastered
+    active_items: int = 0
+    last_seen_at: Any = None
+    last_said: str | None = None
 
 
 @router.get("/skills", response_model=list[SkillOut])
 def skills(user: CurrentUser, db: DB):
-    """The whole map: skills never observed come back with score null (shown as "sin datos")."""
+    """The whole map: skills never observed come back with score null and level "unseen"."""
     scores = {s.skill_key: s for s in db.scalars(select(SkillScore).where(SkillScore.user_id == user.id))}
-    due = dict(
-        db.execute(
-            select(ReviewItem.skill_key, func.count())
-            .where(ReviewItem.user_id == user.id, ReviewItem.status == "active", ReviewItem.due_at <= now())
-            .group_by(ReviewItem.skill_key)
-        ).all()
-    )
+    items = db.scalars(
+        select(ReviewItem).where(ReviewItem.user_id == user.id, ReviewItem.status == "active").order_by(ReviewItem.created_at.desc())
+    ).all()
+    t = now()
+    due: dict[str, int] = {}
+    active: dict[str, int] = {}
+    last_said: dict[str, str] = {}
+    for it in items:
+        if not it.skill_key:
+            continue
+        active[it.skill_key] = active.get(it.skill_key, 0) + 1
+        last_said.setdefault(it.skill_key, it.said)
+        if it.due_at <= t:
+            due[it.skill_key] = due.get(it.skill_key, 0) + 1
     out = []
     for sk in db.scalars(select(Skill).order_by(Skill.position)):
         sc = scores.get(sk.key)
+        score = round(sc.score, 1) if sc else None
+        samples, errors = (sc.samples, sc.errors) if sc else (0, 0)
         out.append(
             SkillOut(
                 key=sk.key,
@@ -217,13 +245,93 @@ def skills(user: CurrentUser, db: DB):
                 cefr=sk.cefr,
                 name=sk.name_es,
                 name_en=sk.name_en,
-                score=round(sc.score, 1) if sc else None,
-                samples=sc.samples if sc else 0,
-                errors=sc.errors if sc else 0,
+                score=score,
+                samples=samples,
+                errors=errors,
                 due_reviews=due.get(sk.key, 0),
+                level=skill_level(score, samples, errors, active.get(sk.key, 0)),
+                active_items=active.get(sk.key, 0),
+                last_seen_at=sc.updated_at if sc else None,
+                last_said=last_said.get(sk.key),
             )
         )
     return out
+
+
+class SkillUse(BaseModel):
+    session_id: uuid.UUID
+    date: Any
+    title: str
+    score: int  # 1-5, as the evaluator gave it in that session
+    evidence: str | None = None
+
+
+class SkillSentence(BaseModel):
+    id: uuid.UUID
+    said: str
+    better: str
+    why: str
+    status: str
+    date: Any
+    session_title: str | None = None
+
+
+class SkillDetailOut(SkillOut):
+    uses: list[SkillUse] = Field(default_factory=list)
+    sentences: list[SkillSentence] = Field(default_factory=list)
+
+
+@router.get("/skills/{key}", response_model=SkillDetailOut)
+def skill_detail(key: str, user: CurrentUser, db: DB):
+    """One skill: the last uses (score per evaluated session, oldest first) and the learner's own
+    corrected sentences, newest first. Flagged corrections are left out."""
+    base = next((s for s in skills(user, db) if s.key == key), None)
+    if base is None:
+        raise api_error(404, "not_found", "Skill not found")
+    rows = db.execute(
+        select(PracticeSession, Evaluation)
+        .join(Evaluation, Evaluation.session_id == PracticeSession.id)
+        .where(PracticeSession.user_id == user.id, Evaluation.status == "done")
+        .order_by(PracticeSession.created_at.desc())
+        .limit(100)
+    ).all()
+    uses: list[SkillUse] = []
+    for s, ev in rows:
+        hit = next((x for x in (ev.content or {}).get("skills") or [] if isinstance(x, dict) and x.get("key") == key), None)
+        if hit is None:
+            continue
+        uses.append(
+            SkillUse(
+                session_id=s.id,
+                date=s.ended_at or s.created_at,
+                title=str((s.plan or {}).get("title", "")),
+                score=max(1, min(5, int(hit.get("score") or 1))),
+                evidence=hit.get("evidence_es"),
+            )
+        )
+        if len(uses) == 8:
+            break
+    uses.reverse()
+    found = db.execute(
+        select(ReviewItem, PracticeSession)
+        .outerjoin(PracticeSession, PracticeSession.id == ReviewItem.session_id)
+        .where(ReviewItem.user_id == user.id, ReviewItem.skill_key == key, ReviewItem.status != "flagged")
+        .order_by(ReviewItem.created_at.desc())
+        .limit(20)
+    ).all()
+    sentences = [
+        SkillSentence(
+            id=it.id,
+            said=it.said,
+            better=it.better,
+            why=it.why,
+            status=it.status,
+            date=it.created_at,
+            session_title=str((s.plan or {}).get("title", "")) if s else None,
+        )
+        for it, s in found
+    ]
+    return SkillDetailOut(**base.model_dump(), uses=uses, sentences=sentences)
 
 
 class ProgressPoint(BaseModel):

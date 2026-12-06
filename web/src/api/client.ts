@@ -223,3 +223,10 @@ export interface Progress {
     level: string | null;
   }[];
 }
+
+export type SayResult = {
+  heard: string;
+  score: number;
+  ok: boolean;
+  words: { w: string; hit: boolean; fix: boolean }[];
+};

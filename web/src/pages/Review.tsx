@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { api, type ReviewDeck, type ReviewItem } from "../api/client";
-import { BottomNav, Cta, Mascot, TopTitle, C } from "../components/ui";
+import { useEffect, useRef, useState } from "react";
+import { api, type ReviewDeck, type ReviewItem, type SayResult } from "../api/client";
+import { Clip } from "../lib/clip";
+import { BottomNav, Cta, Icon, Mascot, TopTitle, C } from "../components/ui";
 
 const PEEK = [C.mustard, C.coral];
 
@@ -13,6 +14,12 @@ export default function Review() {
   const [done, setDone] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // "Say it again": idle -> recording -> checking -> result (or error)
+  const [say, setSay] = useState<"idle" | "recording" | "checking" | "error">("idle");
+  const [result, setResult] = useState<SayResult | null>(null);
+  const clip = useRef<Clip | null>(null);
+
+  useEffect(() => () => clip.current?.cancel(), []);
 
   useEffect(() => {
     api<ReviewDeck>("/v1/review").then((d) => {
@@ -20,6 +27,37 @@ export default function Review() {
       setQueue(d.items);
     }).catch(() => setDeck({ due: 0, active: 0, mastered: 0, items: [] }));
   }, []);
+
+  const submit = async (it: ReviewItem) => {
+    const c = clip.current;
+    if (!c) return;
+    clip.current = null;
+    const blob = await c.stop();
+    setSay("checking");
+    try {
+      const r = await api<SayResult>(`/v1/review/${it.id}/say`, { method: "POST", body: blob, headers: { "Content-Type": blob.type.split(";")[0] } });
+      setResult(r);
+      setSay("idle");
+    } catch {
+      setSay("error");
+    }
+  };
+
+  const toggleMic = async () => {
+    const it = queue[0];
+    if (!it) return;
+    if (say === "recording") return submit(it);
+    setResult(null);
+    try {
+      clip.current = new Clip();
+      // Stops by itself after 10 s and is checked as if the learner had tapped.
+      await clip.current.start(10_000, () => void submit(it));
+      setSay("recording");
+    } catch {
+      clip.current = null;
+      setSay("error");
+    }
+  };
 
   const answer = async (path: string, body: object) => {
     const it = queue[0];
@@ -30,6 +68,8 @@ export default function Review() {
       setQueue(queue.slice(1));
       setDone(done + 1);
       setRevealed(false);
+      setResult(null);
+      setSay("idle");
     } finally {
       setBusy(false);
     }
@@ -80,8 +120,30 @@ export default function Review() {
           <span className="mono">Mejor</span>
           {revealed ? (
             <>
-              <span className="h-xl" style={{ fontSize: 38 }}>{it.better}</span>
-              <p style={{ fontSize: 15 }}>{it.why}</p>
+              <span className="h-xl" style={{ fontSize: 38 }}>
+                {result
+                  ? result.words.map((w, i) => (
+                      <span key={i} style={w.hit ? undefined : { color: "#c4473a", textDecoration: "underline wavy", textUnderlineOffset: 6 }}>
+                        {w.w}{" "}
+                      </span>
+                    ))
+                  : it.better}
+              </span>
+              {result ? (
+                <p style={{ fontSize: 15 }}>
+                  <b>{result.ok ? "¡Así se dice!" : result.words.some((w) => w.fix && !w.hit) ? "Casi. Fíjate en lo que está en rojo." : "Casi. Inténtalo otra vez."}</b>
+                  <br />
+                  <span style={{ opacity: 0.7 }}>Te escuché: “{result.heard || "…"}”</span>
+                </p>
+              ) : (
+                <p style={{ fontSize: 15 }}>{it.why}</p>
+              )}
+              <button className={`say-mic${say === "recording" ? " on" : ""}`} disabled={say === "checking" || busy} onClick={() => void toggleMic()}>
+                <span className="say-mic-icon"><Icon name="mic" size={20} stroke={2.2} /></span>
+                <span>
+                  {say === "recording" ? "Escuchando… toca al acabar" : say === "checking" ? "Revisando…" : say === "error" ? "No pude escucharte. Otra vez" : result ? "Decirlo otra vez" : "Dilo en voz alta"}
+                </span>
+              </button>
             </>
           ) : (
             <button
@@ -109,8 +171,8 @@ export default function Review() {
       </div>
       {revealed ? (
         <div className="cta-row">
-          <Cta tone="dark" icon={null} disabled={busy} onClick={() => void answer("", { result: "again" })}>Otra vez</Cta>
-          <Cta disabled={busy} icon="check" onClick={() => void answer("", { result: "good" })}>Me salió</Cta>
+          <Cta tone={result && !result.ok ? "white" : "dark"} icon={null} disabled={busy} onClick={() => void answer("", { result: "again" })}>Otra vez</Cta>
+          <Cta disabled={busy} tone={result && !result.ok ? "dark" : "white"} icon="check" onClick={() => void answer("", { result: "good" })}>Me salió</Cta>
         </div>
       ) : (
         <Cta onClick={() => setRevealed(true)}>Ver la respuesta</Cta>

@@ -33,6 +33,7 @@ services:
     environment:
       DATA_DIR: /data
       AUDIO_DIR: /data/audio
+      AUDIO_URL: http://audio:8090
       DATABASE_URL: postgresql+psycopg://ingleis:ingleis@db:5432/ingleis
     ports: ["127.0.0.1:${API_PORT:-8010}:8000"]
     volumes: [data:/data]

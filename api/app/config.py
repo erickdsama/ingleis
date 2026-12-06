@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     heartbeat_timeout_seconds: int = 60
     # Where session audio lives (one folder per user and session).
     audio_dir: str = "./data/audio"
+    # The audio service (whisper.cpp), used live by "say it again" in review.
+    audio_url: str = "http://localhost:8090"
     # river (Go worker picks jobs from Postgres) | memory (tests)
     queue_backend: str = "river"
 

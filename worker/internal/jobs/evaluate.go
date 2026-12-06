@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -38,6 +39,10 @@ type EvaluateWorker struct {
 	// Model name recorded with the evaluation (the client may serve a fallback; usage has the real one).
 	Model string
 }
+
+// River's default job timeout is 1 minute; Whisper on a long session plus one Claude call takes
+// several, so the job was cancelled mid-request ("context deadline exceeded") and never finished.
+func (w *EvaluateWorker) Timeout(*river.Job[EvaluateSessionArgs]) time.Duration { return 15 * time.Minute }
 
 type sessionCtx struct {
 	ID, UserID, Status, Mode string

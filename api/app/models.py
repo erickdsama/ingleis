@@ -9,7 +9,7 @@ Conventions (same as Cracker):
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,18 +73,62 @@ class PracticeSession(Base):
     user_id: Mapped[uuid.UUID] = owner()
     # diagnostic, today, news, situation, structures, story, free
     mode: Mapped[str] = mapped_column(String(20))
-    # created -> live <-> paused -> finished -> evaluated (or failed)
+    # See session_state.py: created -> connecting -> live <-> paused -> finished (-> evaluated)
     status: Mapped[str] = mapped_column(String(20), default="created")
+    pause_reason: Mapped[str | None] = mapped_column(String(40))
     planned_minutes: Mapped[int] = mapped_column(Integer)
     # What the session is about: topic title, scenario, target structures. Free-form by mode.
     plan: Mapped[dict] = mapped_column(JSONB, default=dict)
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(64))
+    voice: Mapped[str | None] = mapped_column(String(64))
     prompt_version: Mapped[str | None] = mapped_column(String(40))
+    # The prompt of the current connection; GPT-Live needs it when the SDP offer arrives.
+    instructions: Mapped[str | None] = mapped_column(Text)
+    # Each (re)connection is a segment; audio chunks are numbered within it.
+    segments: Mapped[int] = mapped_column(Integer, default=0)
+    active_client_id: Mapped[str | None] = mapped_column(String(80))
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    live_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     active_ms: Mapped[int] = mapped_column(Integer, default=0)
     user_speech_ms: Mapped[int] = mapped_column(Integer, default=0)
     tutor_speech_ms: Mapped[int] = mapped_column(Integer, default=0)
     summary: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()
+
+
+class SessionEvent(Base):
+    """Everything that happened in a session, in order: state changes, tutor and learner lines,
+    speech start/stop, reconnections. Evaluation reads it next to the audio."""
+
+    __tablename__ = "session_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("practice_sessions.id", ondelete="CASCADE"), index=True
+    )
+    type: Mapped[str] = mapped_column(String(40))
+    # Active session time (ms) when it happened.
+    t_ms: Mapped[int] = mapped_column(Integer, default=0)
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = created_at()
+
+
+class AudioChunk(Base):
+    """~10 s pieces of the learner's microphone, uploaded during the session. Chunks of one segment
+    concatenate into one playable file."""
+
+    __tablename__ = "audio_chunks"
+    __table_args__ = (UniqueConstraint("session_id", "segment", "seq"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("practice_sessions.id", ondelete="CASCADE"), index=True
+    )
+    segment: Mapped[int] = mapped_column(Integer)
+    seq: Mapped[int] = mapped_column(Integer)
+    segment_start_ms: Mapped[int] = mapped_column(Integer)
+    path: Mapped[str] = mapped_column(String(400))
+    bytes: Mapped[int] = mapped_column(Integer)
+    mime: Mapped[str] = mapped_column(String(80))
     created_at: Mapped[datetime] = created_at()

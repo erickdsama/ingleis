@@ -1,33 +1,47 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api, type Options, type UserProfile } from "../api/client";
 import { Choice } from "../components/Choice";
 import { MicGate } from "../components/MicGate";
+import { Cta, Mascot, Steps, C } from "../components/ui";
 import { useMicPermission } from "../lib/micPermission";
 
-/** Three questions, then topics and the microphone. Every answer has "other": the chips are
- * examples, not the only professions or goals the app supports. */
+// No level question: the comfort answer gives a starting point and the diagnostic adjusts it.
+const LEVEL_FROM_COMFORT: Record<string, string> = { freeze: "A2", slow: "B1", errors: "B1", polish: "B2" };
+
+/** Three questions asked by the bubble, then the microphone. Every answer has "other": the chips
+ * are examples, not the only professions or goals the app supports. With ?editar it edits the
+ * profile and goes back to it. */
 export default function Onboarding({ profile, onDone }: { profile: UserProfile; onDone: (p: UserProfile) => void }) {
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const editing = params.has("editar");
   const mic = useMicPermission();
   const [opts, setOpts] = useState<Options | null>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(Number(params.get("paso") ?? 0));
   const [roleChip, setRoleChip] = useState<string[]>([]);
   const [role, setRole] = useState(profile.role ?? "");
   const [goal, setGoal] = useState<string[]>(profile.goal ? [profile.goal] : []);
   const [goalDetail, setGoalDetail] = useState(profile.goal_detail ?? "");
   const [comfort, setComfort] = useState<string[]>(profile.comfort ? [profile.comfort] : []);
-  const [level, setLevel] = useState<string[]>(profile.level_declared ? [profile.level_declared] : []);
-  const [interests, setInterests] = useState<string[]>(profile.interests);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const roleInput = useRef<HTMLInputElement>(null);
+  const goalInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api<Options>("/v1/onboarding/options").then(setOpts).catch(() => setError("No pude cargar las opciones."));
   }, []);
 
+  useEffect(() => {
+    if (!opts || roleChip.length || !profile.role) return;
+    const match = opts.roles.find((r) => r.role === profile.role);
+    setRoleChip([match ? match.id : "other"]);
+  }, [opts, profile.role, roleChip.length]);
+
   // Last step: once the microphone is allowed, mark onboarding done and go home.
   useEffect(() => {
-    if (step !== 4 || mic.state !== "granted") return;
+    if (step !== 3 || mic.state !== "granted") return;
     api<UserProfile>("/v1/profile", { method: "PATCH", json: { finish_onboarding: true } })
       .then((p) => {
         onDone(p);
@@ -36,122 +50,138 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
       .catch(() => setError("No se guardó. Intenta otra vez."));
   }, [step, mic.state, nav, onDone]);
 
+  if (step === 3) return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
   if (!opts) return <main className="screen"><p className="lead">{error ?? "Cargando…"}</p></main>;
 
   const pickRole = (ids: string[]) => {
     setRoleChip(ids);
     const r = opts.roles.find((x) => x.id === ids[0]);
     if (r?.role) setRole(r.role);
-    // Suggest news topics from the profession; the learner can change them in the next steps.
-    if (r?.interests && interests.length === 0) setInterests(r.interests);
+    if (ids[0] === "other") {
+      setRole("");
+      setTimeout(() => roleInput.current?.focus(), 0);
+    }
   };
 
   const save = async (body: Record<string, unknown>, next: number) => {
     setError(null);
+    setBusy(true);
     try {
       const p = await api<UserProfile>("/v1/profile", { method: "PATCH", json: body });
       onDone(p);
-      setStep(next);
+      if (editing && next > 2) nav("/perfil", { replace: true });
+      else setStep(next);
     } catch (e) {
       setError(e instanceof ApiError ? `No se guardó (${e.code}).` : "No se guardó.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const STEPS = 5;
-  const progress = (
-    <div className="steps">
-      {Array.from({ length: STEPS }, (_, i) => (
-        <span key={i} className={i <= step ? "done" : ""} />
-      ))}
+  const roleChoice = opts.roles.find((r) => r.id === roleChip[0]);
+  const hero = (label: string, title: string, color: string, ink: string, mascot: string, mood: "oh" | "smile" | "wow") => (
+    <div className="card hero" style={{ background: color, color: ink }}>
+      <span className="hero-text">
+        <span className="mono">{label}</span>
+        <h1 className="h-lg">{title}</h1>
+      </span>
+      <Mascot color={mascot} size={92} rotate={-10} mood={mood} />
     </div>
   );
-  const back = step > 0 && (
-    <button className="btn ghost" onClick={() => setStep(step - 1)}>
-      Atrás
-    </button>
-  );
-
-  if (step === 4 && mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
-  if (step === 4) return <main className="screen"><p className="lead">{error ?? "Listo…"}</p></main>;
 
   return (
     <main className="screen">
-      <div className="topbar">
-        <span className="brand">Ingleis</span>
-        <span className="label">{step + 1} de {STEPS}</span>
-      </div>
-      {progress}
+      <Steps step={step + 1} total={3} />
       {step === 0 && (
         <>
-          <h1>¿A qué te dedicas?</h1>
-          <p className="lead">Las prácticas salen de tu trabajo. Escríbelo en inglés si puedes; si no, en español.</p>
-          <div className="card coral">
-            <Choice options={opts.roles} value={roleChip} onChange={pickRole} />
-            <label className="field">
-              <span className="label">Tu puesto, con tus palabras</span>
-              <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="backend developer, ER nurse, chef…" />
-            </label>
-          </div>
-          <button className="btn" disabled={role.trim().length < 2} onClick={() => void save({ role: role.trim() }, 1)}>
+          {hero("Sobre ti", "¿A qué te dedicas?", C.coral, C.bg, C.aqua, "oh")}
+          <p className="lead">Son ejemplos. Elige uno o escríbelo con tus palabras.</p>
+          <Choice
+            options={[...opts.roles.map((r) => ({ id: r.id, label: r.label })), { id: "other", label: "Otra cosa…" }]}
+            value={roleChip}
+            onChange={pickRole}
+          />
+          <label className="field">
+            <span className="mono muted">{roleChip[0] === "other" ? "Tu puesto" : "Con tus palabras (opcional)"}</span>
+            <input
+              ref={roleInput}
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="backend developer, ER nurse, chef…"
+            />
+          </label>
+          <span className="spacer" />
+          <Cta
+            disabled={busy || role.trim().length < 2}
+            onClick={() =>
+              void save(
+                {
+                  role: role.trim(),
+                  // News topics start from the profession; editable in the profile.
+                  ...(profile.interests.length === 0 && roleChoice?.interests ? { interests: roleChoice.interests } : {}),
+                },
+                1,
+              )
+            }
+          >
             Seguir
-          </button>
+          </Cta>
         </>
       )}
       {step === 1 && (
         <>
-          <h1>¿Para qué lo necesitas?</h1>
-          <p className="lead">Lo que elijas cambia los escenarios. Lo puedes cambiar cuando quieras.</p>
-          <div className="card lavender">
-            <Choice options={[...opts.goals, { id: "other", label: "Otra cosa" }]} value={goal} onChange={setGoal} wide />
-            {goal[0] === "other" && (
-              <label className="field">
-                <span className="label">Cuéntame</span>
-                <input value={goalDetail} onChange={(e) => setGoalDetail(e.target.value)} placeholder="negotiate with suppliers…" />
-              </label>
-            )}
+          {hero("Tu meta", "¿Para qué necesitas inglés?", C.periwinkle, C.white, C.aqua, "smile")}
+          <p className="lead">Tus prácticas salen de aquí. Lo cambias cuando quieras.</p>
+          <Choice
+            options={[...opts.goals, { id: "other", label: "Otra cosa…" }]}
+            value={goal}
+            onChange={(v) => {
+              setGoal(v);
+              if (v[0] === "other") setTimeout(() => goalInput.current?.focus(), 0);
+            }}
+          />
+          {goal[0] === "other" && (
+            <label className="field">
+              <span className="mono muted">Cuéntame</span>
+              <input ref={goalInput} value={goalDetail} onChange={(e) => setGoalDetail(e.target.value)} placeholder="Run the daily standup with my US team" />
+            </label>
+          )}
+          <span className="spacer" />
+          <div className="cta-row">
+            <Cta tone="dark" icon={null} onClick={() => setStep(0)}>
+              Atrás
+            </Cta>
+            <Cta
+              disabled={busy || !goal.length || (goal[0] === "other" && goalDetail.trim().length < 3)}
+              onClick={() => void save({ goal: goal[0], goal_detail: goal[0] === "other" ? goalDetail.trim() : null }, 2)}
+            >
+              Seguir
+            </Cta>
           </div>
-          <button
-            className="btn"
-            disabled={!goal.length || (goal[0] === "other" && goalDetail.trim().length < 3)}
-            onClick={() => void save({ goal: goal[0], goal_detail: goal[0] === "other" ? goalDetail.trim() : null }, 2)}
-          >
-            Seguir
-          </button>
-          {back}
         </>
       )}
       {step === 2 && (
         <>
-          <h1>¿Cómo te sientes al hablar?</h1>
-          <div className="card aqua">
-            <Choice options={opts.comfort} value={comfort} onChange={setComfort} wide />
+          {hero("Cómo se siente", "¿Cómo te sientes hablando inglés?", C.mustard, C.bg, C.coral, "oh")}
+          <p className="lead">No hay respuesta mala. Con esto tu compañero sabe cuánta paciencia tenerte.</p>
+          <Choice options={opts.comfort} value={comfort} onChange={setComfort} wide />
+          <span className="spacer" />
+          <div className="cta-row">
+            <Cta tone="dark" icon={null} onClick={() => setStep(1)}>
+              Atrás
+            </Cta>
+            <Cta
+              disabled={busy || !comfort.length}
+              onClick={() =>
+                void save(
+                  { comfort: comfort[0], ...(profile.level_declared ? {} : { level_declared: LEVEL_FROM_COMFORT[comfort[0]] }) },
+                  3,
+                )
+              }
+            >
+              {editing ? "Guardar" : "Seguir"}
+            </Cta>
           </div>
-          <div className="card mustard">
-            <span className="label">Tu nivel, a ojo</span>
-            <Choice options={opts.levels.map((l) => ({ ...l, label: `${l.id} · ${l.label}` }))} value={level} onChange={setLevel} wide />
-            <p className="hint">Es solo el punto de partida: la plática de diagnóstico lo ajusta.</p>
-          </div>
-          <button
-            className="btn"
-            disabled={!comfort.length || !level.length}
-            onClick={() => void save({ comfort: comfort[0], level_declared: level[0] }, 3)}
-          >
-            Seguir
-          </button>
-          {back}
-        </>
-      )}
-      {step === 3 && (
-        <>
-          <h1>¿De qué te gusta hablar?</h1>
-          <p className="lead">Con esto eliges las noticias y los temas sugeridos. Elige los que quieras.</p>
-          <div className="card coral">
-            <Choice options={opts.interests} value={interests} onChange={setInterests} multi />
-          </div>
-          <button className="btn" disabled={!interests.length} onClick={() => void save({ interests }, 4)}>
-            Seguir
-          </button>
-          {back}
         </>
       )}
       {error && <p className="error">{error}</p>}

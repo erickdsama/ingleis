@@ -114,6 +114,7 @@ export interface Today {
   title: string;
   detail: string;
   reviews: number;
+  plan?: Record<string, unknown>;
 }
 
 export interface PracticeSession {

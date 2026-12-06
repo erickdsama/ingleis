@@ -2,101 +2,152 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type PracticeSession, type Today, type UserProfile } from "../api/client";
 import { MicGate } from "../components/MicGate";
+import { BottomNav, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { useMicPermission } from "../lib/micPermission";
 
-const MODES = [
-  { id: "situation", title: "Situaciones", detail: "Role-play de trabajo", color: "aqua" },
-  { id: "news", title: "Temas del día", detail: "Pronto: noticias de tus temas", color: "coral", soon: true },
-  { id: "story", title: "Historia 4/3/2", detail: "La misma, más rápido", color: "lavender" },
-  { id: "structures", title: "Estructuras", detail: "Practica una forma", color: "mustard" },
-];
+const MODE_LABEL: Record<string, string> = {
+  diagnostic: "Para empezar",
+  situation: "Situación de trabajo",
+  structures: "Tu punto débil",
+  story: "Historia 4/3/2",
+  free: "Plática libre",
+  news: "Noticias",
+};
+
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+/** Days in a row with practice, counting today or yesterday as the latest. */
+function streak(sessions: PracticeSession[]) {
+  const days = new Set(sessions.filter((s) => s.active_ms > 0).map((s) => dayKey(new Date(s.started_at ?? s.created_at))));
+  const d = new Date();
+  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(dayKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const x = new Date();
+    x.setDate(x.getDate() - 6 + i);
+    return days.has(dayKey(x));
+  });
+  return { n, week };
+}
 
 export default function Home({ profile }: { profile: UserProfile }) {
   const mic = useMicPermission();
   const [today, setToday] = useState<Today | null>(null);
-  const [minutes, setMinutes] = useState(15);
+  const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
 
-  const go = async (mode: string, planned: number) => {
+  useEffect(() => {
+    api<Today>("/v1/today").then(setToday).catch(() => undefined);
+    api<PracticeSession[]>("/v1/sessions").then(setSessions).catch(() => undefined);
+  }, []);
+
+  if (mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
+
+  const go = async () => {
+    if (!today) return;
     setBusy(true);
     try {
-      const s = await api<PracticeSession>("/v1/sessions", { method: "POST", json: { mode, planned_minutes: planned } });
+      const s = await api<PracticeSession>("/v1/sessions", {
+        method: "POST",
+        json: { mode: today.mode, planned_minutes: today.minutes, plan: today.plan ?? {} },
+      });
       nav(`/sesion/${s.id}`);
     } catch {
       setBusy(false);
     }
   };
 
-  useEffect(() => {
-    api<Today>("/v1/today").then(setToday).catch(() => undefined);
-  }, []);
-
-  if (mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
+  const st = streak(sessions);
+  const paused = sessions.find((s) => s.status === "paused");
 
   return (
     <main className="screen">
-      <div className="topbar">
-        <span className="brand">Ingleis</span>
-        <Link to="/perfil" className="avatar" aria-label="Perfil">
-          {(profile.role ?? "?").trim().charAt(0).toUpperCase()}
+      <div className="row">
+        <Link to="/perfil" aria-label="Tu perfil" style={{ width: 44, height: 44, borderRadius: 22, background: C.mustard, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Mascot color={C.mustard} size={38} />
         </Link>
-      </div>
-      <h1>
-        Sesión
-        <br />
-        de hoy
-      </h1>
-      <div className="card coral">
-        <span className="label">
-          {today ? `${today.minutes} min${today.reviews ? ` · ${today.reviews} repasos` : ""}` : "…"}
-        </span>
-        <div className="row">
-          <span className="title xl">{today?.title ?? " "}</span>
-          <button className="arrow" disabled={!today || busy} onClick={() => today && void go(today.mode, today.minutes)}>→</button>
-        </div>
-        <p>{today?.detail}</p>
+        <span className="grow" style={{ fontSize: 16 }}>¡Hola!</span>
+        {profile.level_declared && <Tag dot={C.aqua}>Nivel {profile.level_declared}</Tag>}
       </div>
 
-      <div className="row-links" style={{ paddingTop: 12 }}>
-        <span className="label">Practicar por mi cuenta</span>
-      </div>
-      <div className="chips" style={{ padding: "0 6px" }}>
-        {[15, 30, 45].map((m) => (
-          <button key={m} className={`chip ${minutes === m ? "on" : ""}`} onClick={() => setMinutes(m)}>
-            {m} min
-          </button>
-        ))}
-      </div>
-      <div className="grid2">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            className={`card ${m.color} link ${m.soon ? "soon" : ""}`}
-            style={{ border: 0, textAlign: "left" }}
-            disabled={m.soon || busy}
-            onClick={() => void go(m.id, minutes)}
-          >
-            <span className="title">{m.title}</span>
-            <span className="label">{m.detail}</span>
-          </button>
-        ))}
-      </div>
-      <button className="card ink link" style={{ textAlign: "left" }} disabled={busy} onClick={() => void go("free", minutes)}>
-        <div className="row">
-          <div>
-            <span className="label">Plática libre</span>
-            <p>Con 3 temas sugeridos de lo que te interesa.</p>
-          </div>
-          <span className="arrow">→</span>
-        </div>
+      {paused ? (
+        <Link to={`/sesion/${paused.id}`} className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
+          <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span className="mono" style={{ color: C.coral }}>En pausa · {Math.round(paused.active_ms / 60000)} de {paused.planned_minutes} min</span>
+            <span className="h-sm">{String(paused.plan.title ?? "Tu sesión")}</span>
+          </span>
+          <Round icon="play" />
+        </Link>
+      ) : null}
+
+      <button className="card coral" onClick={() => void go()} disabled={!today || busy} style={{ minHeight: 280, borderRadius: 30, padding: "18px 18px 16px 20px" }}>
+        <span className="row between" style={{ alignItems: "flex-start", width: "100%" }}>
+          <span className="mono">{today ? `${MODE_LABEL[today.mode] ?? "Sesión de hoy"} · ${today.minutes} min` : "Sesión de hoy"}</span>
+          <Round icon="arrow" size={40} />
+        </span>
+        <span className="h-xl" style={{ fontSize: 42, maxWidth: 235, position: "relative", zIndex: 1 }}>{today?.title ?? " "}</span>
+        <span style={{ fontSize: 14, lineHeight: 1.4, maxWidth: 200, position: "relative", zIndex: 1 }}>{today?.detail}</span>
+        <span style={{ position: "absolute", right: -10, bottom: 70 }}>
+          <Mascot color={C.aqua} size={120} rotate={-8} mood="wow" />
+        </span>
+        <span className="cta dark" style={{ marginTop: "auto", height: 56, background: C.bg, fontSize: 21, padding: "0 6px 0 20px", position: "relative" }}>
+          <span>{busy ? "Preparando…" : `Empezar · ${today?.minutes ?? 15} min`}</span>
+          <span className="cta-icon" style={{ width: 44, height: 44, background: C.coral, color: C.bg }}>
+            <Icon name="mic" size={22} />
+          </span>
+        </span>
       </button>
-      <Link to="/historial" className="card ink link">
-        <div className="row">
-          <span className="title">Historial</span>
-          <span className="arrow">→</span>
-        </div>
+
+      <div className="grid2">
+        <Link to="/repaso" className="card mustard tile">
+          <span className="row between" style={{ alignItems: "flex-start" }}>
+            <span className="big-num">{today?.reviews ?? 0}</span>
+            <Round icon="arrow" size={34} tone="dark" />
+          </span>
+          <span className="h-sm" style={{ fontSize: 20, lineHeight: 1 }}>
+            Por
+            <br />
+            repasar
+          </span>
+        </Link>
+        <Link to="/historial" className="card aqua tile">
+          <span style={{ display: "flex", gap: 5 }}>
+            {st.week.map((on, i) => (
+              <span key={i} style={{ width: 16, height: 16, borderRadius: 8, border: `2px solid ${C.bg}`, background: on ? C.bg : "transparent" }} />
+            ))}
+          </span>
+          <span className="h-sm" style={{ fontSize: 20, lineHeight: 1 }}>
+            <span style={{ fontSize: 40 }}>{st.n}</span> {st.n === 1 ? "día" : "días"}
+            <br />
+            seguidos
+          </span>
+        </Link>
+      </div>
+
+      <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "center", opacity: 0.85 }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span className="mono">Noticias del día · pronto</span>
+          <span className="h-sm">Temas de lo que te interesa, cada día</span>
+        </span>
+      </div>
+
+      <Link to="/practicar" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span className="mono muted">Por tu cuenta · 15 a 45 min</span>
+          <span className="h-sm">Elegir otra práctica</span>
+        </span>
+        <Tag dot={C.coral}>4 modos</Tag>
       </Link>
+
+      <span className="spacer" />
+      <BottomNav />
     </main>
   );
 }

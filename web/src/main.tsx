@@ -11,8 +11,10 @@ import LabHome from "./pages/LabHome";
 import Login from "./pages/Login";
 import MicTest from "./pages/MicTest";
 import Onboarding from "./pages/Onboarding";
+import Practice from "./pages/Practice";
 import Profile from "./pages/Profile";
 import Results from "./pages/Results";
+import Review from "./pages/Review";
 import Room from "./pages/Room";
 import Summary from "./pages/Summary";
 
@@ -37,6 +39,8 @@ function App() {
       <Route path="/" element={<Home profile={profile} />} />
       <Route path="/onboarding" element={<Onboarding profile={profile} onDone={setProfile} />} />
       <Route path="/perfil" element={<Profile profile={profile} onChange={setProfile} />} />
+      <Route path="/practicar" element={<Practice />} />
+      <Route path="/repaso" element={<Review />} />
       <Route path="/historial" element={<History />} />
       <Route path="/sesion/:id" element={<Room />} />
       <Route path="/sesion/:id/resumen" element={<Summary />} />

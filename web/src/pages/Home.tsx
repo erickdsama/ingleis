@@ -151,6 +151,14 @@ export default function Home({ profile }: { profile: UserProfile }) {
         <Tag dot={C.coral}>5 modos</Tag>
       </Link>
 
+      <Link to="/tips" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span className="mono muted">Gramática rápida · 1 min</span>
+          <span className="h-sm">Reglas sin tablas</span>
+        </span>
+        <Tag dot={C.mustard}>6 reglas</Tag>
+      </Link>
+
       <span className="spacer" />
       <BottomNav />
     </main>

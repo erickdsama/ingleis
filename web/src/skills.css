@@ -1,0 +1,48 @@
+/* Skill map, skill detail and quick grammar tips (canvas rows G and J). */
+.kicker { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+.count-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.count-tiles .card { min-height: 82px; padding: 12px 14px; justify-content: space-between; border-radius: 22px; }
+.count-tiles .big-num { font-size: 40px; }
+.count-tiles .mono { font-size: 10.5px; }
+.section-label { font-family: var(--mono); font-size: 11.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.02em; margin-top: 2px; }
+.skill-row {
+  display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--ink);
+  border-radius: 20px; padding: 12px 14px 12px 16px; min-height: 64px;
+}
+.skill-row:active { transform: scale(0.985); }
+.skill-row .dot { width: 10px; height: 10px; border-radius: 5px; flex: none; }
+.skill-row .txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.skill-row .name { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 21px; line-height: 1; }
+.skill-row .sub { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uses { display: flex; align-items: flex-end; gap: 6px; height: 44px; }
+.uses span { flex: 1; border-radius: 5px; background: rgba(28, 28, 28, 0.25); }
+.uses span.ok { background: var(--dark); }
+.pill-link {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
+  border-radius: 17px; background: var(--dark); color: var(--ink); font-family: var(--mono); font-size: 12px; border: 0;
+}
+.sentence { display: flex; flex-direction: column; gap: 6px; background: rgba(0, 0, 0, 0.28); border-radius: 18px; padding: 12px 14px; color: var(--ink); text-align: left; border: 0; width: 100%; }
+.sentence .top { display: flex; align-items: flex-start; gap: 10px; }
+.sentence .said { flex: 1; font-size: 15px; line-height: 1.3; }
+.mark { width: 26px; height: 26px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--dark); }
+.mark.ok { background: var(--aqua); }
+.mark.no { background: var(--coral); }
+.tip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 22px; padding: 14px 18px; color: var(--dark); min-height: 64px; }
+.tip-row:active { transform: scale(0.985); }
+.tip-row .name { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 22px; line-height: 1; }
+.tip-row .sub { font-size: 13px; margin-top: 3px; }
+.tip-row.dark { background: var(--surface); color: var(--ink); }
+.tip-row.dark .sub { color: var(--muted); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair > span { background: rgba(28, 28, 28, 0.08); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.pair b { font-family: var(--display); text-transform: uppercase; font-size: 24px; line-height: 1; }
+.pair small { font-size: 12.5px; line-height: 1.25; }
+.example { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.3; }
+.example .mark { width: 22px; height: 22px; margin-top: -1px; }
+.example s { opacity: 0.55; }
+@media (max-height: 760px) {
+  .count-tiles .card { min-height: 70px; }
+  .count-tiles .big-num { font-size: 34px; }
+  .skill-row { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
+  .tip-row { min-height: 56px; padding-top: 11px; padding-bottom: 11px; }
+}

@@ -47,6 +47,9 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         plan = news_plan(db, user, interests, body.plan.get("news_id"))
         if plan is None:
             mode, plan = "free", plan_for("free", role=role, interests=interests)
+    elif mode == "structures" and set(body.plan) == {"skill"}:
+        # Drill one skill from the map: the server writes the plan.
+        plan = plan_for(mode, role=role, interests=interests, structure=str(body.plan["skill"]))
     else:
         plan = body.plan or plan_for(mode, role=role, interests=interests)
     minutes = 5 if mode == "diagnostic" else body.planned_minutes

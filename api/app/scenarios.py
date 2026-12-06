@@ -57,7 +57,16 @@ def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random |
         s = r.choice(SITUATIONS)
         return {"title": s["title"], "situation": s["id"], "scenario": s["scenario"].format(role=role)}
     if mode == "structures":
-        s = next((x for x in STRUCTURES if x["id"] == structure), None) or r.choice(STRUCTURES)
+        s = next((x for x in STRUCTURES if x["id"] == structure), None)
+        if s is None and structure:
+            from .skills import BY_KEY
+
+            sk = BY_KEY.get(structure)
+            if sk:
+                # Any skill on the map can be drilled: a talk where the learner needs it a lot.
+                name = sk["name_en"].lower()
+                return {"title": sk["name_es"].split(" (")[0], "structure": name, "structure_prompt": f"situations from their work as a {role} where they need {name}", "targets": [name], "skills": [sk["key"]]}
+        s = s or r.choice(STRUCTURES)
         return {"title": s["name"].split(" (")[0].capitalize(), "structure": s["name"], "structure_prompt": s["prompt"], "targets": [s["name"]], "skills": [s["id"]]}
     if mode == "story":
         t = r.choice(STORY_TOPICS)

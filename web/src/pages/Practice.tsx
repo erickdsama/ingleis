@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { api, type NewsItem, type PracticeSession } from "../api/client";
+import { api, type NewsItem, type PracticeSession, type Skill } from "../api/client";
 import { BottomNav, Cta, Mascot, Tag, TopTitle, C } from "../components/ui";
 
 type Mode = {
@@ -15,6 +15,8 @@ type Mode = {
   mascot: { color: string; mood: "smile" | "oh" | "wow" | "calm" };
 };
 
+const DEFAULT_FOCUS = ["present_perfect", "past_simple", "conditionals"];
+
 const DECK: Mode[] = [
   { mode: "news", title: "Noticias del día", tag: "Hoy", bg: C.coral, ink: C.bg,
     what: "Elige un titular de hoy sobre lo que te interesa y platícalo: qué entiendes, qué opinas.", mascot: { color: C.aqua, mood: "calm" } },
@@ -24,9 +26,8 @@ const DECK: Mode[] = [
     what: "Cuentas lo mismo tres veces, cada vez con menos tiempo. Ganas fluidez rápido.", mascot: { color: C.periwinkle, mood: "wow" } },
   { mode: "free", title: "Plática libre", tag: "3 ideas", bg: C.white, ink: C.bg,
     what: "Platica de lo que quieras. Te damos 3 ideas por si no sabes por dónde empezar.", mascot: { color: C.mustard, mood: "smile" } },
-  { mode: "structures", title: "Estructuras", tag: "Drill", bg: C.mustard, ink: C.bg,
-    what: "Una plática corta donde vas a necesitar mucho una estructura: la que más te cuesta.",
-    chips: ["past simple", "present perfect", "if…"], mascot: { color: C.coral, mood: "oh" } },
+  { mode: "structures", title: "Estructuras", tag: "Para ti", bg: C.mustard, ink: C.bg,
+    what: "Una plática donde vas a usar mucho la que elijas.", mascot: { color: C.coral, mood: "oh" } },
 ];
 
 /** Practice on your own: pick the length, then a mode. The server picks the topic from the profile. */
@@ -49,6 +50,23 @@ export default function Practice() {
       .catch(() => setNews([]));
   }, [open, news]);
 
+  // Estructuras: your weakest skills to pick from (the weakest is preselected).
+  const [weak, setWeak] = useState<{ key: string; name: string }[] | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (open !== "structures" || weak) return;
+    api<Skill[]>("/v1/skills")
+      .then((all) => {
+        const grammar = all.filter((k) => k.kind === "grammar");
+        let list = grammar.filter((k) => k.level === "practicing").sort((a, b) => (a.score ?? 0) - (b.score ?? 0));
+        if (!list.length) list = grammar.filter((k) => DEFAULT_FOCUS.includes(k.key));
+        const top = list.slice(0, 3).map((k) => ({ key: k.key, name: k.name.split(" (")[0] }));
+        setWeak(top);
+        setFocus((f) => f ?? top[0]?.key ?? null);
+      })
+      .catch(() => setWeak([]));
+  }, [open, weak]);
+
   const go = async (mode: string) => {
     setBusy(true);
     try {
@@ -56,7 +74,7 @@ export default function Practice() {
       const [s] = await Promise.all([
         api<PracticeSession>("/v1/sessions", {
           method: "POST",
-          json: { mode, planned_minutes: minutes, plan: mode === "news" && pick ? { news_id: pick } : {} },
+          json: { mode, planned_minutes: minutes, plan: mode === "news" && pick ? { news_id: pick } : mode === "structures" && focus ? { skill: focus } : {} },
         }),
         new Promise((r) => setTimeout(r, 380)),
       ]);
@@ -103,7 +121,19 @@ export default function Practice() {
               </span>
               {isOpen && (
                 <span className="reveal">
-                  {!(d.mode === "news" && news?.length) && <span style={{ fontSize: 16, lineHeight: 1.4, maxWidth: 300 }}>{d.what}</span>}
+                  {!(d.mode === "news" && news?.length) && (
+                    <span className={d.mode === "structures" ? "what-text" : undefined} style={{ fontSize: 16, lineHeight: 1.4, maxWidth: 300 }}>{d.what}</span>
+                  )}
+                  {d.mode === "structures" && (
+                    <span className="focus-chips" onClick={(e) => e.stopPropagation()}>
+                      {weak === null && <span className="mono" style={{ opacity: 0.7 }}>Buscando tu punto débil…</span>}
+                      {weak?.map((w) => (
+                        <button key={w.key} type="button" className={`focus-chip${focus === w.key ? " on" : ""}`} onClick={() => setFocus(w.key)} aria-pressed={focus === w.key}>
+                          {w.name}
+                        </button>
+                      ))}
+                    </span>
+                  )}
                   {d.mode === "news" && (
                     <span style={{ display: "flex", flexDirection: "column", gap: 8 }} onClick={(e) => e.stopPropagation()}>
                       {news === null && <span className="mono" style={{ opacity: 0.7 }}>Buscando titulares…</span>}

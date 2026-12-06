@@ -1,0 +1,489 @@
+import { api, type Credential, type Profile, type ProviderInfo } from "../api/client";
+import { b64FromBytes, bytesFromB64, rms } from "./audio";
+
+/** What a provider reports back to the session. Speaking detection itself is done by the
+ * session from audio levels, the same way for every provider, so the blind test is fair. */
+export interface Hooks {
+  transcript(who: "user" | "tutor", text: string, append: boolean): void;
+  error(message: string): void;
+  dropped(): void;
+  userSpeaking(): boolean;
+}
+
+export interface VoiceProvider {
+  connect(): Promise<void>;
+  /** Closes gracefully and returns the provider's usage report, if it gives one. */
+  close(): Promise<Record<string, unknown> | null>;
+  /** Loudness of the tutor's audio, 0..1. */
+  outputLevel(): number;
+}
+
+export function createProvider(
+  info: ProviderInfo,
+  profile: Profile,
+  mic: MediaStream,
+  ctx: AudioContext,
+  hooks: Hooks,
+): VoiceProvider {
+  switch (info.transport) {
+    case "webrtc-relay":
+      return new GptLive(profile, mic, ctx, hooks);
+    case "webrtc-token":
+      return new RealtimeMini(profile, mic, ctx, hooks);
+    case "websocket-token":
+      return new GeminiLive(profile, mic, ctx, hooks);
+    default:
+      return new BrowserVoice(profile, hooks);
+  }
+}
+
+/** Shared WebRTC plumbing for the two OpenAI providers. */
+abstract class OpenAIWebRTC implements VoiceProvider {
+  protected pc: RTCPeerConnection | null = null;
+  protected dc: RTCDataChannel | null = null;
+  private audioEl: HTMLAudioElement | null = null;
+  private analyser: AnalyserNode | null = null;
+  private buf = new Float32Array(512);
+
+  constructor(
+    protected profile: Profile,
+    protected mic: MediaStream,
+    protected ctx: AudioContext,
+    protected hooks: Hooks,
+  ) {}
+
+  protected abstract exchange(offer: string): Promise<string>;
+  protected abstract onEvent(ev: Record<string, any>): void;
+
+  protected async open(waitForIce: boolean): Promise<void> {
+    const pc = new RTCPeerConnection();
+    this.pc = pc;
+    this.audioEl = new Audio();
+    this.audioEl.autoplay = true;
+    pc.ontrack = (e) => {
+      const remote = e.streams[0];
+      this.audioEl!.srcObject = remote;
+      const src = this.ctx.createMediaStreamSource(remote);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 512;
+      src.connect(this.analyser);
+    };
+    pc.addTrack(this.mic.getAudioTracks()[0], this.mic);
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "disconnected") this.hooks.dropped();
+    };
+    // The data channel and its listeners must exist before the offer.
+    const dc = pc.createDataChannel("oai-events");
+    this.dc = dc;
+    const opened = new Promise<void>((resolve, reject) => {
+      dc.onopen = () => resolve();
+      setTimeout(() => reject(new Error("data channel timeout")), 15_000);
+    });
+    dc.onmessage = (m) => {
+      try {
+        this.onEvent(JSON.parse(m.data));
+      } catch {
+        /* ignore malformed */
+      }
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    if (waitForIce) await iceGathered(pc);
+    const answer = await this.exchange(pc.localDescription!.sdp);
+    await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    await opened;
+  }
+
+  protected send(ev: unknown) {
+    if (this.dc?.readyState === "open") this.dc.send(JSON.stringify(ev));
+  }
+
+  abstract connect(): Promise<void>;
+
+  outputLevel() {
+    return rms(this.analyser, this.buf);
+  }
+
+  protected teardown() {
+    this.dc?.close();
+    this.pc?.close();
+    if (this.audioEl) this.audioEl.srcObject = null;
+    this.pc = null;
+    this.dc = null;
+  }
+
+  async close(): Promise<Record<string, unknown> | null> {
+    this.teardown();
+    return null;
+  }
+}
+
+function iceGathered(pc: RTCPeerConnection): Promise<void> {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      pc.removeEventListener("icegatheringstatechange", check);
+      resolve();
+    };
+    const check = () => pc.iceGatheringState === "complete" && done();
+    pc.addEventListener("icegatheringstatechange", check);
+    setTimeout(done, 3_000); // enough candidates by then; don't hang on slow STUN
+  });
+}
+
+/** GPT-Live: full duplex. Our API relays the SDP offer because sessions are created server side. */
+class GptLive extends OpenAIWebRTC {
+  private started: (() => void) | null = null;
+  private closed: ((u: Record<string, unknown> | null) => void) | null = null;
+
+  async connect() {
+    const started = new Promise<void>((resolve, reject) => {
+      this.started = resolve;
+      setTimeout(() => reject(new Error("session.started timeout")), 15_000);
+    });
+    await this.open(true);
+    await started;
+  }
+
+  protected async exchange(offer: string) {
+    const r = await api<{ session_id: string; sdp: string }>("/v1/lab/gpt-live", {
+      method: "POST",
+      json: { sdp: offer, profile: this.profile },
+    });
+    return r.sdp;
+  }
+
+  protected onEvent(ev: Record<string, any>) {
+    switch (ev.type) {
+      case "session.started":
+        this.started?.();
+        break;
+      case "session.input_transcript.delta":
+        this.hooks.transcript("user", ev.delta ?? "", true);
+        break;
+      case "session.output_transcript.delta":
+        this.hooks.transcript("tutor", ev.delta ?? "", true);
+        break;
+      case "session.closed":
+        this.closed?.(ev.usage ?? ev.session?.usage ?? null);
+        break;
+      case "error":
+        this.hooks.error(ev.error?.message ?? "error");
+        break;
+    }
+  }
+
+  async close() {
+    if (this.dc?.readyState !== "open") {
+      this.teardown();
+      return null;
+    }
+    // Graceful close so the final usage arrives; give up after 5 s.
+    const usage = await new Promise<Record<string, unknown> | null>((resolve) => {
+      this.closed = resolve;
+      this.send({ type: "session.close" });
+      setTimeout(() => resolve(null), 5_000);
+    });
+    this.teardown();
+    return usage;
+  }
+}
+
+/** gpt-realtime mini: turn based, semantic VAD with low eagerness, ephemeral token. */
+class RealtimeMini extends OpenAIWebRTC {
+  private cred: Credential | null = null;
+  private usage = { input_tokens: 0, output_tokens: 0, input_audio_tokens: 0, output_audio_tokens: 0, cached_tokens: 0 };
+
+  async connect() {
+    this.cred = await api<Credential>("/v1/lab/credential", {
+      method: "POST",
+      json: { provider: "realtime_mini", profile: this.profile },
+    });
+    await this.open(false);
+    this.send({ type: "response.create" }); // the tutor opens
+  }
+
+  protected async exchange(offer: string) {
+    const r = await fetch(this.cred!.connect_url, {
+      method: "POST",
+      body: offer,
+      headers: { Authorization: `Bearer ${this.cred!.token}`, "Content-Type": "application/sdp" },
+    });
+    if (!r.ok) throw new Error(`realtime ${r.status}`);
+    return r.text();
+  }
+
+  protected onEvent(ev: Record<string, any>) {
+    switch (ev.type) {
+      case "conversation.item.input_audio_transcription.completed":
+        if (ev.transcript) this.hooks.transcript("user", ev.transcript, false);
+        break;
+      case "response.output_audio_transcript.done":
+        if (ev.transcript) this.hooks.transcript("tutor", ev.transcript, false);
+        break;
+      case "response.done": {
+        const u = ev.response?.usage;
+        if (u) {
+          this.usage.input_tokens += u.input_tokens ?? 0;
+          this.usage.output_tokens += u.output_tokens ?? 0;
+          this.usage.input_audio_tokens += u.input_token_details?.audio_tokens ?? 0;
+          this.usage.output_audio_tokens += u.output_token_details?.audio_tokens ?? 0;
+          this.usage.cached_tokens += u.input_token_details?.cached_tokens ?? 0;
+        }
+        break;
+      }
+      case "error":
+        this.hooks.error(ev.error?.message ?? "error");
+        break;
+    }
+  }
+
+  async close() {
+    this.teardown();
+    return { ...this.usage };
+  }
+}
+
+const WORKLET = `
+class Tap extends AudioWorkletProcessor {
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) this.port.postMessage(ch.slice(0));
+    return true;
+  }
+}
+registerProcessor("ingleis-tap", Tap);
+`;
+
+/** Gemini Live over WebSocket: we send 16 kHz PCM and play the 24 kHz PCM it returns. */
+class GeminiLive implements VoiceProvider {
+  private ws: WebSocket | null = null;
+  private node: AudioWorkletNode | null = null;
+  private src: MediaStreamAudioSourceNode | null = null;
+  private out: GainNode;
+  private analyser: AnalyserNode;
+  private buf = new Float32Array(512);
+  private playhead = 0;
+  private playing = new Set<AudioBufferSourceNode>();
+  private pending: Float32Array[] = [];
+  private pendingLen = 0;
+  private usage: Record<string, unknown> | null = null;
+  private closing = false;
+
+  constructor(
+    private profile: Profile,
+    private mic: MediaStream,
+    private ctx: AudioContext,
+    private hooks: Hooks,
+  ) {
+    this.out = ctx.createGain();
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.out.connect(ctx.destination);
+    this.out.connect(this.analyser);
+  }
+
+  async connect() {
+    const cred = await api<Credential>("/v1/lab/credential", {
+      method: "POST",
+      json: { provider: "gemini_live", profile: this.profile },
+    });
+    const ws = new WebSocket(`${cred.connect_url}?access_token=${encodeURIComponent(cred.token)}`);
+    this.ws = ws;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("setup timeout")), 15_000);
+      ws.onopen = () => ws.send(JSON.stringify({ setup: cred.extra.setup }));
+      ws.onerror = () => reject(new Error("websocket error"));
+      ws.onclose = (e) => {
+        if (!this.closing) {
+          clearTimeout(timer);
+          reject(new Error(`closed ${e.code}`));
+          this.hooks.dropped();
+        }
+      };
+      ws.onmessage = async (m) => {
+        const text = typeof m.data === "string" ? m.data : await (m.data as Blob).text();
+        const msg = JSON.parse(text);
+        if (msg.setupComplete) {
+          clearTimeout(timer);
+          resolve();
+        }
+        this.onMessage(msg);
+      };
+    });
+    await this.startMic();
+    // The tutor opens, like the other providers.
+    this.wsSend({
+      clientContent: {
+        turns: [{ role: "user", parts: [{ text: "(The learner just joined. Greet them and start.)" }] }],
+        turnComplete: true,
+      },
+    });
+  }
+
+  private wsSend(msg: unknown) {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  private async startMic() {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
+    await this.ctx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    this.src = this.ctx.createMediaStreamSource(this.mic);
+    this.node = new AudioWorkletNode(this.ctx, "ingleis-tap");
+    this.node.port.onmessage = (e) => this.onMicFrame(e.data as Float32Array);
+    this.src.connect(this.node);
+    // Not connected to the destination: we only tap the samples.
+  }
+
+  /** Batches ~100 ms of audio, resamples to 16 kHz and sends it as little-endian PCM16. */
+  private onMicFrame(frame: Float32Array) {
+    this.pending.push(frame);
+    this.pendingLen += frame.length;
+    if (this.pendingLen < this.ctx.sampleRate / 10) return;
+    const all = new Float32Array(this.pendingLen);
+    let o = 0;
+    for (const f of this.pending) {
+      all.set(f, o);
+      o += f.length;
+    }
+    this.pending = [];
+    this.pendingLen = 0;
+    const ratio = this.ctx.sampleRate / 16_000;
+    const n = Math.floor(all.length / ratio);
+    const pcm = new DataView(new ArrayBuffer(n * 2));
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(-1, Math.min(1, all[Math.floor(i * ratio)]));
+      pcm.setInt16(i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }
+    this.wsSend({
+      realtimeInput: { audio: { data: b64FromBytes(new Uint8Array(pcm.buffer)), mimeType: "audio/pcm;rate=16000" } },
+    });
+  }
+
+  private onMessage(msg: Record<string, any>) {
+    if (msg.usageMetadata) this.usage = msg.usageMetadata;
+    const sc = msg.serverContent;
+    if (!sc) return;
+    if (sc.interrupted) this.stopPlayback();
+    for (const part of sc.modelTurn?.parts ?? []) {
+      const d = part.inlineData;
+      if (d?.data && String(d.mimeType ?? "").startsWith("audio/pcm")) {
+        const rate = Number(/rate=(\d+)/.exec(d.mimeType)?.[1] ?? 24_000);
+        this.play(bytesFromB64(d.data), rate);
+      }
+    }
+    if (sc.inputTranscription?.text) this.hooks.transcript("user", sc.inputTranscription.text, true);
+    if (sc.outputTranscription?.text) this.hooks.transcript("tutor", sc.outputTranscription.text, true);
+  }
+
+  private play(bytes: Uint8Array, rate: number) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const n = bytes.byteLength / 2;
+    const ab = this.ctx.createBuffer(1, n, rate);
+    const ch = ab.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 0x8000;
+    const s = this.ctx.createBufferSource();
+    s.buffer = ab;
+    s.connect(this.out);
+    const at = Math.max(this.ctx.currentTime + 0.02, this.playhead);
+    s.start(at);
+    this.playhead = at + ab.duration;
+    this.playing.add(s);
+    s.onended = () => this.playing.delete(s);
+  }
+
+  private stopPlayback() {
+    for (const s of this.playing) {
+      try {
+        s.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.playing.clear();
+    this.playhead = 0;
+  }
+
+  outputLevel() {
+    return rms(this.analyser, this.buf);
+  }
+
+  async close() {
+    this.closing = true;
+    this.stopPlayback();
+    this.node?.port.close();
+    this.src?.disconnect();
+    this.node?.disconnect();
+    this.ws?.close();
+    this.out.disconnect();
+    return this.usage;
+  }
+}
+
+/** No keys: reads a short script with the browser's speech synthesis. Robotic by design; it only
+ * exists so the flow works end to end in development. */
+class BrowserVoice implements VoiceProvider {
+  private closed = false;
+  private speaking = false;
+  private script: string[] = [];
+
+  constructor(
+    private profile: Profile,
+    private hooks: Hooks,
+  ) {}
+
+  async connect() {
+    if (!("speechSynthesis" in window)) throw new Error("no speech synthesis");
+    const cred = await api<Credential>("/v1/lab/credential", {
+      method: "POST",
+      json: { provider: "fake", profile: this.profile },
+    });
+    this.script = cred.extra.script ?? [];
+    void this.run();
+  }
+
+  private say(text: string): Promise<void> {
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.onstart = () => (this.speaking = true);
+      const done = () => {
+        this.speaking = false;
+        resolve();
+      };
+      u.onend = done;
+      u.onerror = done;
+      setTimeout(() => this.speaking && done(), 2_000 + text.split(/\s+/).length * 450);
+      this.hooks.transcript("tutor", text, false);
+      speechSynthesis.speak(u);
+    });
+  }
+
+  private async run() {
+    for (const line of this.script) {
+      if (this.closed) return;
+      await this.say(line);
+      let heard = false;
+      let quietSince = performance.now();
+      const started = performance.now();
+      while (!this.closed) {
+        await new Promise((r) => setTimeout(r, 200));
+        if (this.hooks.userSpeaking()) {
+          heard = true;
+          quietSince = performance.now();
+        } else if (heard && performance.now() - quietSince > 1_500) break;
+        if (performance.now() - started > 60_000) break;
+      }
+    }
+  }
+
+  outputLevel() {
+    return this.speaking ? 0.06 + Math.random() * 0.06 : 0;
+  }
+
+  async close() {
+    this.closed = true;
+    speechSynthesis.cancel();
+    return null;
+  }
+}

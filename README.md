@@ -1,6 +1,61 @@
 # Ingleis
 
-An open-source app to practice speaking English with a natural voice partner, adapted to any
-profile. Work in progress: phase 0 (choosing the voice) is in review.
+An open-source app to **practice speaking English** with a natural voice partner. You talk most of
+the time; it recasts your mistakes without stopping you, gives you the detail at the end, and builds
+the next session from what you got wrong. It adapts to any profile (a developer, a nurse, a sales
+manager): your job and goal are data you fill in, nothing is written for one person.
 
-License: [MIT](LICENSE).
+Not a Duolingo: no streaks, no lives. Progress is fewer filler words, longer sentences and
+structures you now use without thinking.
+
+> **Status: phase 0.** Before building the app we pick the voice with data: a blind test between
+> GPT-Live, gpt-realtime mini and Gemini Live, plus a check of whether the microphone survives a
+> locked iPhone screen in a PWA. See [docs/phase-0.md](docs/phase-0.md).
+
+## Run it
+
+```bash
+cp .env.example .env      # add OPENAI_API_KEY and/or GEMINI_API_KEY (bring your own keys)
+docker compose up --build
+open http://localhost:8080
+```
+
+With no keys it still runs, with a fake browser voice, so you can try the flow.
+
+To use it from your phone you need HTTPS (browsers only give the microphone to secure pages). The
+quickest way is a tunnel, and then **set `LAB_ACCESS_CODE`** so strangers can't spend your credit:
+
+```bash
+cloudflared tunnel --url http://localhost:8080
+```
+
+## Develop
+
+```bash
+# API (Python 3.12+, uv)
+cd api && uv sync && uv run uvicorn app.main:app --reload    # :8000
+uv run pytest
+
+# Web (Node 22)
+cd web && npm install && npm run dev                         # :5173, proxies /v1 to :8000
+npm run typecheck
+```
+
+## Stack
+
+| Piece | Tech | Phase |
+| --- | --- | --- |
+| App | Vite + React + TypeScript, PWA | 0 |
+| API | Python + FastAPI | 0 (Postgres in the MVP) |
+| Voice | GPT-Live 1.1 / gpt-realtime mini / Gemini Live behind one `VoiceProvider` | 0 |
+| Worker | Go + River, evaluates each session | MVP |
+| Audio | Rust + whisper.cpp: word timings, fillers, pauses, AS-units | MVP |
+| Evaluation | Claude Opus 5.5, strict JSON anchored to timestamps | MVP |
+
+Keys never reach the browser: the API mints short-lived credentials (or relays the WebRTC offer, for
+GPT-Live).
+
+## License
+
+[MIT](LICENSE). Level lists will come from the CEFR-J profiles (free, with citation) and Octanove
+C1/C2 (CC BY-SA 4.0); see the design notes when they land.

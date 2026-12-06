@@ -36,7 +36,8 @@ p { margin: 0; line-height: 1.45; }
   flex-direction: column;
   gap: 14px;
 }
-.screen.on-periwinkle { background: var(--periwinkle); }
+.screen { --screen-bg: var(--bg); }
+.screen.on-periwinkle { background: var(--periwinkle); --screen-bg: var(--periwinkle); }
 .spacer { flex: 1 1 auto; }
 .grow { flex: 1 1 auto; }
 
@@ -222,6 +223,9 @@ a.card:active, button.card:active { transform: scale(0.985); }
   padding: 0 8px;
   position: sticky;
   bottom: calc(env(safe-area-inset-bottom) + 12px);
+  z-index: 20;
+  /* Paint the screen color below the nav so scrolled content never peeks out under it. */
+  box-shadow: 0 0 0 12px var(--screen-bg), 0 40px 0 12px var(--screen-bg);
 }
 .bottom-nav a { width: 52px; height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
 .bottom-nav a.on { background: var(--aqua); color: var(--dark); }
@@ -236,11 +240,22 @@ a.card:active, button.card:active { transform: scale(0.985); }
 }
 .deck .card + .card { margin-top: -26px; }
 .deck .card:not(.last):active { transform: translateY(-6px); }
-.deck .card.last { flex-grow: 1; }
+/* The open card grows to fill the space and never clips its content: on short screens the page scrolls instead. */
+.deck .card.last { flex-grow: 1; overflow: visible; min-height: min-content; }
 .deck .card .reveal { display: flex; flex-direction: column; gap: 14px; flex: 1; animation: reveal-in 360ms 120ms ease-out both; }
 @keyframes reveal-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .deck.launching .card:not(.last) { opacity: 0; transform: translateY(-40px); }
 .deck.launching .card.last { transform: scale(1.02); }
+.deck .card:not(.last) .deck-title { font-size: 32px; }
+/* Short screens (a phone browser with its toolbars): slimmer closed cards so the open one fits without scrolling. */
+@media (max-height: 760px) {
+  .deck .card { flex-basis: 64px; min-height: 64px; padding: 14px 18px; }
+  .deck .card + .card { margin-top: -20px; }
+  .deck .card:not(.last) .deck-title { font-size: 25px; }
+  .deck .card.last .deck-title { font-size: 40px; }
+  .deck .card .reveal { gap: 10px; }
+  .deck .card .reveal .chips { display: none; }
+}
 .deck .card.dark { background: var(--dark); color: var(--ink); }
 
 /* Voice room */

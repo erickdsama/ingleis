@@ -14,21 +14,7 @@ const MODE_NAMES: Record<string, string> = {
 };
 const COLORS = [C.coral, C.aqua, C.mustard, C.periwinkle];
 const DONE = new Set(["finished", "evaluating", "evaluated", "failed"]);
-const STATUS: Record<string, string> = { paused: "En pausa · ", evaluating: "Analizando · ", failed: "Sin analizar · " };
-
-/** Words per minute across evaluated sessions, as a small line. */
-function Trend({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const max = Math.max(...values) * 1.15;
-  const min = Math.min(...values) * 0.85;
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 300},${90 - ((v - min) / (max - min || 1)) * 80}`).join(" ");
-  return (
-    <svg viewBox="0 0 300 100" style={{ width: "100%", height: 90 }} aria-hidden="true">
-      <polyline points={`0,100 ${pts} 300,100`} fill={C.coral} stroke="none" />
-      <polyline points={pts} fill="none" stroke={C.bg} strokeWidth="3" />
-    </svg>
-  );
-}
+const STATUS: Record<string, string> = { paused: "En pausa", evaluating: "Analizando", failed: "Sin analizar" };
 
 export default function History() {
   const [items, setItems] = useState<PracticeSession[] | null>(null);
@@ -41,8 +27,7 @@ export default function History() {
     api<Progress>("/v1/progress").then(setProgress).catch(() => undefined);
     api<Skill[]>("/v1/skills").then(setSkills).catch(() => undefined);
   }, []);
-  const wpm = (progress?.points ?? []).map((p) => p.wpm).filter((v): v is number => v !== null);
-  const working = skills.filter((k) => k.score !== null).sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).slice(0, 4);
+  const working = skills.filter((k) => k.score !== null).sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).slice(0, 2);
 
   const done = (items ?? []).filter((s) => DONE.has(s.status));
   const minutes = Math.round(done.reduce((a, s) => a + s.active_ms, 0) / 60000);
@@ -62,18 +47,9 @@ export default function History() {
           <span>minutos hablando tú</span>
         </div>
       </div>
-      {wpm.length >= 2 && (
-        <div className="card periwinkle" style={{ paddingBottom: 0 }}>
-          <span className="row between">
-            <span className="h-md">Fluidez</span>
-            <Tag dot={C.white}>{Math.round(wpm[wpm.length - 1])} palabras/min</Tag>
-          </span>
-          <Trend values={wpm} />
-        </div>
-      )}
       {working.length > 0 && (
         <div className="card surface">
-          <span className="mono muted">Sigues trabajando en</span>
+          <span className="mono muted">Lo que más te cuesta</span>
           {working.map((k) => (
             <span key={k.key} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "4px 0" }}>
               <span className="row between">
@@ -100,7 +76,6 @@ export default function History() {
         <div className="card surface" style={{ paddingTop: 10, paddingBottom: 6 }}>
           <span className="mono muted" style={{ paddingTop: 6 }}>Tus sesiones</span>
           {items.map((s, i) => {
-            const total = s.user_speech_ms + s.tutor_speech_ms;
             return (
               <Link key={s.id} to={DONE.has(s.status) ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-row">
                 <span className="row" style={{ gap: 10 }}>
@@ -108,13 +83,12 @@ export default function History() {
                   <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ fontWeight: 600 }}>{String(s.plan.title ?? MODE_NAMES[s.mode] ?? s.mode)}</span>
                     <span className="mono muted" style={{ fontSize: 11 }}>
-                      {MODE_NAMES[s.mode] ?? s.mode} · {new Date(s.started_at ?? s.created_at).toLocaleDateString()}
+                      {new Date(s.started_at ?? s.created_at).toLocaleDateString()}
                     </span>
                   </span>
                 </span>
                 <span className="mono" style={{ fontSize: 11, textAlign: "right", flex: "none" }}>
-                  {STATUS[s.status] ?? ""}
-                  {Math.round(s.active_ms / 60000)} min{total ? ` · tú ${Math.round((s.user_speech_ms / total) * 100)}%` : ""}
+                  {STATUS[s.status] ?? `${Math.max(1, Math.round(s.active_ms / 60000))} min`}
                 </span>
               </Link>
             );

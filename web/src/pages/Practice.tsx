@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type PracticeSession } from "../api/client";
-import { Cta, Mascot, Round, Tag, C } from "../components/ui";
+import { BottomNav, Cta, Mascot, Tag, TopTitle, C } from "../components/ui";
 
 type Mode = {
   mode: string;
@@ -52,10 +52,7 @@ export default function Practice() {
 
   return (
     <main className="screen on-periwinkle">
-      <div className="top-title">
-        <Round icon="back" to="/" label="Inicio" />
-        <h1 className="h-lg">Practicar</h1>
-      </div>
+      <TopTitle title="Practicar" />
       <div style={{ display: "flex", gap: 8 }}>
         {[15, 30, 45].map((m) => (
           <button
@@ -83,7 +80,7 @@ export default function Practice() {
               style={{ background: d.bg, color: d.ink, zIndex: i + 1, cursor: isOpen ? "default" : "pointer" }}
             >
               <span className="row between" style={{ alignItems: "flex-start", width: "100%" }}>
-                <span className={isOpen ? "h-lg" : "h-md"} style={{ fontSize: isOpen ? undefined : 32, opacity: d.soon ? 0.6 : 1 }}>
+                <span className={isOpen ? "h-lg deck-title" : "h-md deck-title"} style={{ opacity: d.soon ? 0.6 : 1 }}>
                   {d.title}
                 </span>
                 <span className="mono">{d.tag}</span>
@@ -108,7 +105,7 @@ export default function Practice() {
                         </Cta>
                       )}
                     </span>
-                    <Mascot color={d.mascot.color} size={72} rotate={-6} mood={d.mascot.mood} />
+                    <Mascot color={d.mascot.color} size={64} rotate={-6} mood={d.mascot.mood} />
                   </span>
                 </span>
               )}
@@ -116,6 +113,7 @@ export default function Practice() {
           );
         })}
       </div>
+      <BottomNav />
     </main>
   );
 }

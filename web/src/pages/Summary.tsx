@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api, type Evaluation, type PracticeSession } from "../api/client";
-import { Cta, Icon, Mascot, Round, Tag, C } from "../components/ui";
+import { BottomNav, Cta, Icon, Mascot, Round, TopTitle, C } from "../components/ui";
 
 function mins(ms: number) {
   return (ms / 60000).toFixed(1).replace(/\.0$/, "");
@@ -59,10 +59,7 @@ export default function Summary() {
   const total = s.user_speech_ms + s.tutor_speech_ms;
   const share = total ? Math.round((s.user_speech_ms / total) * 100) : null;
   const header = (title: string) => (
-    <div className="top-title">
-      <Round icon="back" to="/" label="Inicio" />
-      <h1 className="h-lg">{title}</h1>
-    </div>
+    <TopTitle title={title} />
   );
 
   const retry = async () => {
@@ -108,7 +105,8 @@ export default function Summary() {
             <span style={{ display: "block", height: "100%", width: `${((step + 1) / STEPS.length) * 100}%`, background: C.mustard, transition: "width 600ms" }} />
           </span>
         </div>
-        <Cta to="/" tone="dark" icon={null}>Te aviso en el inicio</Cta>
+        <span className="mono muted" style={{ textAlign: "center" }}>Puedes salir, te aviso en el inicio</span>
+        <BottomNav />
       </main>
     );
   }
@@ -124,6 +122,7 @@ export default function Summary() {
         </div>
         <span className="spacer" />
         <Cta tone="coral" onClick={() => void retry()}>Analizar otra vez</Cta>
+        <BottomNav />
       </main>
     );
 
@@ -155,45 +154,15 @@ export default function Summary() {
       )}
 
       {c && (
-        <>
-          <p style={{ fontSize: 15, lineHeight: 1.5, padding: "0 2px" }}>{c.summary_es}</p>
-          <div className="grid2">
-            <div className="card aqua tile">
-              <span className="mono">Lo mejor</span>
-              <span className="h-sm">{c.strength.note_es}</span>
-            </div>
-            <div className="card coral tile">
-              <span className="mono">Para la próxima</span>
-              <span className="h-sm">{c.next_steps_es[0] ?? "Sigue practicando"}</span>
-            </div>
+        <div className="grid2">
+          <div className="card aqua tile">
+            <span className="mono">Lo mejor</span>
+            <span className="h-sm">{c.strength.note_es}</span>
           </div>
-        </>
-      )}
-
-      {d && (
-        <div className="card surface">
-          <span className="mono muted">Esta sesión</span>
-          <div className="stat-row"><span>Palabras por minuto</span><b>{Math.round(d.wpm)}</b></div>
-          <div className="stat-row">
-            <span>Muletillas por minuto{d.filler_total ? ` (${Object.entries(d.fillers).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `"${k}"`).join(", ")})` : ""}</span>
-            <b style={{ color: C.mustard }}>{d.filler_per_min}</b>
+          <div className="card coral tile">
+            <span className="mono">Para la próxima</span>
+            <span className="h-sm">{c.next_steps_es[0] ?? "Sigue practicando"}</span>
           </div>
-          <div className="stat-row"><span>Pausas largas</span><b style={{ color: C.aqua }}>{d.long_pauses.length}</b></div>
-          {ev.caf?.accuracy !== undefined && (
-            <div className="stat-row"><span>Frases sin error</span><b style={{ color: C.coral }}>{Math.round(ev.caf.accuracy * 100)}%</b></div>
-          )}
-        </div>
-      )}
-
-      {c && c.next_steps_es.length > 1 && (
-        <div className="card periwinkle">
-          <span className="mono">{diagnostic ? "Tus primeras metas" : "Qué practicar"}</span>
-          {c.next_steps_es.map((n, i) => (
-            <span key={i} className="row" style={{ alignItems: "flex-start", gap: 10, justifyContent: "flex-start" }}>
-              <span className="mono" style={{ opacity: 0.7, paddingTop: 2 }}>0{i + 1}</span>
-              <span style={{ fontSize: 15, flex: 1, textAlign: "left" }}>{n}</span>
-            </span>
-          ))}
         </div>
       )}
 
@@ -204,30 +173,63 @@ export default function Summary() {
             <Round icon="arrow" tone="dark" size={36} />
           </span>
           {fixes.map((f) => (
-            <span key={f.id} style={{ display: "flex", flexDirection: "column", gap: 2, borderTop: "1px solid #e4e4e4", paddingTop: 8 }}>
-              <span style={{ textDecoration: "line-through", opacity: 0.55, fontSize: 14 }}>{f.said}</span>
-              <span className="h-sm" style={{ fontSize: 20 }}>{f.better}</span>
-              {f.skill_name && <span><Tag dot={C.coral} light>{f.skill_name}</Tag></span>}
+            <span key={f.id} className="h-sm" style={{ fontSize: 20, borderTop: "1px solid #e4e4e4", paddingTop: 8 }}>
+              {f.better}
             </span>
           ))}
         </Link>
       )}
 
-      {ev.turns.length > 0 && (
-        <details className="card surface">
-          <summary className="mono muted" style={{ cursor: "pointer" }}>Transcripción</summary>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
-            {ev.turns.map((t, i) => (
-              <p key={i} style={{ fontSize: 14, color: t.speaker === "learner" ? C.white : C.aqua }}>
-                <span className="mono muted" style={{ fontSize: 10 }}>{t.speaker === "learner" ? "Tú" : "Compañero"} · </span>
-                {t.text}
-              </p>
-            ))}
-          </div>
-        </details>
-      )}
+      {/* Everything else stays one tap away, so the first look is just: how did I do, and what do I fix. */}
+      <details className="card surface">
+        <summary className="mono muted" style={{ cursor: "pointer" }}>Ver detalles de la sesión</summary>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 10 }}>
+          {c && <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.summary_es}</p>}
+          {d && (
+            <>
+              <div className="stat-row"><span>Palabras por minuto</span><b>{Math.round(d.wpm)}</b></div>
+              <div className="stat-row"><span>Muletillas por minuto</span><b style={{ color: C.mustard }}>{d.filler_per_min}</b></div>
+              <div className="stat-row"><span>Pausas largas</span><b style={{ color: C.aqua }}>{d.long_pauses.length}</b></div>
+              {ev.caf?.accuracy !== undefined && (
+                <div className="stat-row"><span>Frases sin error</span><b style={{ color: C.coral }}>{Math.round(ev.caf.accuracy * 100)}%</b></div>
+              )}
+            </>
+          )}
+          {c && c.next_steps_es.length > 1 && (
+            <>
+              <span className="mono muted">{diagnostic ? "Tus primeras metas" : "Qué practicar"}</span>
+              {c.next_steps_es.map((n, i) => (
+                <p key={i} style={{ fontSize: 15 }}>{i + 1}. {n}</p>
+              ))}
+            </>
+          )}
+          {fixes.length > 0 && (
+            <>
+              <span className="mono muted">Lo que dijiste</span>
+              {fixes.map((f) => (
+                <p key={f.id} style={{ fontSize: 14 }}>
+                  <span style={{ textDecoration: "line-through", opacity: 0.6 }}>{f.said}</span>
+                  {f.skill_name && <span className="muted"> · {f.skill_name}</span>}
+                </p>
+              ))}
+            </>
+          )}
+          {ev.turns.length > 0 && (
+            <>
+              <span className="mono muted">Transcripción</span>
+              {ev.turns.map((t, i) => (
+                <p key={i} style={{ fontSize: 14, color: t.speaker === "learner" ? C.white : C.aqua }}>
+                  <span className="mono muted" style={{ fontSize: 10 }}>{t.speaker === "learner" ? "Tú" : "Compañero"} · </span>
+                  {t.text}
+                </p>
+              ))}
+            </>
+          )}
+        </div>
+      </details>
 
-      <Cta to={fixes.length ? "/repaso" : "/"}>{fixes.length ? "Repasar mis arreglos" : "Volver al inicio"}</Cta>
+      {fixes.length > 0 && <Cta to="/repaso">Repasar mis arreglos</Cta>}
+      <BottomNav />
     </main>
   );
 }

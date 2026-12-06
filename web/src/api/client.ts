@@ -230,3 +230,12 @@ export type SayResult = {
   ok: boolean;
   words: { w: string; hit: boolean; fix: boolean }[];
 };
+
+export type Usage = {
+  month_usd: number;
+  voice_usd: number;
+  evaluation_usd: number;
+  budget_usd: number;
+  cheap: boolean;
+  cheap_from_usd: number;
+};

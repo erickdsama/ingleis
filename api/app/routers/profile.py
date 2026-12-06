@@ -53,7 +53,9 @@ def today(user: CurrentUser, db: DB):
     p = _profile(db, user)
     db.commit()
     personal.maybe_request(db, user)
-    return planner.today(db, p)
+    out = planner.today(db, p)
+    db.commit()  # the study plan may have opened a week
+    return out
 
 
 @router.get("/situations")

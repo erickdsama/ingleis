@@ -14,13 +14,16 @@ from ..deps import DB, CurrentUser, api_error, get_owned
 from ..budget import month_spend
 from ..models import AudioChunk, Evaluation, PersonalScenario, PracticeSession, Profile, SessionEvent, UsageRecord
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
-from .. import personal
+from .. import personal, study_plan
 from ..scenarios import custom_situation, plan_for
 from .news import news_plan
 from ..schemas import SessionIn, SessionOut
 from ..session_state import OPEN, elapsed_ms, now, transition
 
 router = APIRouter(tags=["sessions"])
+
+# Keys only the server writes into a plan (app/study_plan.decorate).
+PLAN_KEYS = ("focus", "difficulty", "warmup", "neglected")
 
 WRAP_UP_MS = 60_000
 OVERTIME_MS = 30_000
@@ -50,6 +53,13 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
     role = (profile.role if profile else None) or "professional"
     interests = profile.interests if profile else []
     mode = body.mode
+    # The study plan's tags travel with the plan; what they add is rebuilt here, never taken
+    # from the client.
+    body.plan = dict(body.plan)
+    week_id = body.plan.pop("week_id", None)
+    slot = body.plan.pop("plan_slot", None)
+    for k in PLAN_KEYS:
+        body.plan.pop(k, None)
     if mode == "news":
         # Headline comes from our own table; with no news available it becomes a free talk.
         plan = news_plan(db, user, interests, body.plan.get("news_id"))
@@ -76,7 +86,9 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
             ps = _personal(db, user, str(plan["personal_id"]))
             plan = personal.plan_from(ps)
             ps.used_at = now()
-    minutes = 5 if mode == "diagnostic" else body.planned_minutes
+    if profile and week_id:
+        plan = study_plan.decorate(db, profile, plan, mode=mode, week_id=str(week_id), slot=slot if isinstance(slot, int) else None)
+    minutes = 5 if mode in ("diagnostic", "check") else body.planned_minutes
     s = PracticeSession(user_id=user.id, mode=mode, planned_minutes=minutes, plan=plan)
     db.add(s)
     db.commit()

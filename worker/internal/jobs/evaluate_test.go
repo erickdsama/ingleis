@@ -212,3 +212,20 @@ func TestEvaluateEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSanitizeSublevel(t *testing.T) {
+	for _, tc := range []struct{ level, sub, want string }{
+		{"B1", "B1.2", "B1.2"},
+		{"B1", "B2.1", "B1.1"}, // outside the main level
+		{"A2", "", "A2.1"},
+		{"C1", "C1", "C1"},
+	} {
+		c := Content{LevelEstimate: tc.level, LevelCEFRJ: tc.sub}
+		if err := Sanitize(&c, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if c.LevelCEFRJ != tc.want {
+			t.Errorf("%s/%s -> %s, want %s", tc.level, tc.sub, c.LevelCEFRJ, tc.want)
+		}
+	}
+}

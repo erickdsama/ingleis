@@ -29,6 +29,9 @@ const turnGapMs = 1_500
 const reviewCards = 3
 
 var levels = []string{"A1", "A2", "B1", "B2", "C1", "C2"}
+
+// CEFR-J sub-levels: the study plan's cycle goal is the next one (app/study_plan.py).
+var sublevels = []string{"A1.1", "A1.2", "A1.3", "A2.1", "A2.2", "B1.1", "B1.2", "B2.1", "B2.2", "C1", "C2"}
 var categories = []string{"grammar", "vocabulary", "structure", "naturalness"}
 
 type EvaluateWorker struct {
@@ -89,6 +92,7 @@ type SkillScore struct {
 type Content struct {
 	SummaryES     string `json:"summary_es"`
 	LevelEstimate string `json:"level_estimate"`
+	LevelCEFRJ    string `json:"level_cefrj"`
 	Strength      struct {
 		TMs    int64  `json:"t_ms"`
 		Quote  string `json:"quote"`
@@ -410,6 +414,7 @@ func ContentSchema(skills []string) map[string]any {
 	return obj(map[string]any{
 		"summary_es":     str,
 		"level_estimate": map[string]any{"type": "string", "enum": levels},
+		"level_cefrj":    map[string]any{"type": "string", "enum": sublevels},
 		"strength":       obj(map[string]any{"t_ms": integer("t_ms of a LEARNER line"), "quote": str, "note_es": str}),
 		"corrections": map[string]any{"type": "array", "description": "3 to 6, most useful first", "items": obj(map[string]any{
 			"t_ms":     integer("t_ms of the LEARNER line quoted"),
@@ -445,6 +450,16 @@ func clampInt(v, lo, hi int) int {
 func Sanitize(c *Content, turns []Turn, skills []string) error {
 	if !contains(levels, c.LevelEstimate) {
 		return fmt.Errorf("invalid level %q", c.LevelEstimate)
+	}
+	// A sub-level outside the main level (or missing) falls back to the main level's first one.
+	if !contains(sublevels, c.LevelCEFRJ) || c.LevelCEFRJ[:2] != c.LevelEstimate {
+		c.LevelCEFRJ = c.LevelEstimate
+		for _, s := range sublevels {
+			if strings.HasPrefix(s, c.LevelEstimate) {
+				c.LevelCEFRJ = s
+				break
+			}
+		}
 	}
 	var starts []int64
 	for _, t := range turns {
@@ -612,8 +627,8 @@ func (w *EvaluateWorker) save(ctx context.Context, s *sessionCtx, a saveArgs) er
 					return err
 				}
 			}
-			// The diagnostic sets the level the tutor adapts to (onboarding only guessed it).
-			if s.Mode == "diagnostic" {
+			// The diagnostic and the weekly check set the level the tutor adapts to (onboarding only guessed it).
+			if s.Mode == "diagnostic" || s.Mode == "check" {
 				if _, err := tx.Exec(ctx, `UPDATE profiles SET level_declared = $2 WHERE user_id = $1`, s.UserID, a.content.LevelEstimate); err != nil {
 					return err
 				}

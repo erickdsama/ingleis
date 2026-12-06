@@ -57,7 +57,7 @@ COMFORT_IDS = {c["id"] for c in COMFORT}
 LEVEL_IDS = {lv["id"] for lv in LEVELS}
 INTEREST_IDS = {i["id"] for i in INTERESTS}
 
-MODES = {"diagnostic", "today", "news", "situation", "structures", "story", "free"}
+MODES = {"diagnostic", "today", "news", "situation", "structures", "story", "free", "check"}
 
 
 def options() -> dict[str, Any]:

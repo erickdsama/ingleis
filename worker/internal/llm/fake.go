@@ -38,6 +38,7 @@ func (Fake) Complete(ctx context.Context, _ Request) (*Response, error) {
 	out := map[string]any{
 		"summary_es":     "Evaluación simulada (modo desarrollo, sin modelo). Con ANTHROPIC_API_KEY verás la real.",
 		"level_estimate": "B1",
+		"level_cefrj":    "B1.1",
 		"strength":       map[string]any{"t_ms": t0, "quote": q0, "note_es": "Explicaste la idea completa sin detenerte."},
 		"corrections": []map[string]any{
 			{"t_ms": t0, "said": q0, "better": "Yesterday I went to the office.", "category": "grammar", "skill": "past_simple", "why_es": "Algo que ya terminó va en pasado: go → went.", "severity": 3},

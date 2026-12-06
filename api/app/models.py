@@ -60,6 +60,8 @@ class Profile(Base):
     interests: Mapped[list[str]] = mapped_column(JSONB, default=list)
     ui_language: Mapped[str] = mapped_column(String(2), default="es")
     daily_minutes: Mapped[int] = mapped_column(Integer, default=15)
+    # How many sessions a week the study plan counts on (3 to 6).
+    sessions_per_week: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
     onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -279,3 +281,43 @@ class ScenarioRequest(Base):
     __tablename__ = "scenario_requests"
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StudyCycle(Base):
+    """Four weeks with one measurable goal: reach the next CEFR-J sub-level, measured by three focus
+    skills reaching "mastered", fewer filler words and more fluent speech (see app/study_plan.py)."""
+
+    __tablename__ = "study_cycles"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    number: Mapped[int] = mapped_column(Integer, default=1)
+    start_level: Mapped[str] = mapped_column(String(8))
+    target_level: Mapped[str] = mapped_column(String(8))
+    # [{"key": skill key, "start": score when the cycle began}]
+    focus_skills: Mapped[list[dict]] = mapped_column(JSONB, default=list)
+    # Averages before the cycle (or of its first sessions): wpm, filler_per_min, words_per_unit.
+    baseline: Mapped[dict | None] = mapped_column(JSONB)
+    # active | done
+    status: Mapped[str] = mapped_column(String(20), default="active", index=True)
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()
+
+
+class StudyWeek(Base):
+    """One week of a cycle: a focus skill and a fixed set of sessions, closed by a 5-minute check.
+    Counted in sessions, not calendar days: a week ends when its check is done."""
+
+    __tablename__ = "study_weeks"
+    __table_args__ = (UniqueConstraint("cycle_id", "index"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    cycle_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("study_cycles.id", ondelete="CASCADE"), index=True)
+    index: Mapped[int] = mapped_column(Integer)
+    focus: Mapped[str | None] = mapped_column(String(40))
+    # Modes in order; the check comes after them.
+    slots: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()

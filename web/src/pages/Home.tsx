@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type NewsItem, type PracticeSession, type Today, type UserProfile } from "../api/client";
+import { api, type NewsItem, type PracticeSession, type StudyPlan, type Today, type UserProfile } from "../api/client";
+import { WeekCard } from "../components/plan";
 import { MicGate } from "../components/MicGate";
 import { BottomNav, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { useMicPermission } from "../lib/micPermission";
@@ -12,6 +13,7 @@ const MODE_LABEL: Record<string, string> = {
   story: "Historia 4/3/2",
   free: "Plática libre",
   news: "Noticias",
+  check: "Cierre de semana",
 };
 
 function dayKey(d: Date) {
@@ -41,11 +43,18 @@ export default function Home({ profile }: { profile: UserProfile }) {
   const [today, setToday] = useState<Today | null>(null);
   const [headline, setHeadline] = useState<NewsItem | null>(null);
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
 
   useEffect(() => {
-    api<Today>("/v1/today").then(setToday).catch(() => undefined);
+    // The plan reads the week /v1/today may open, so it goes second.
+    api<Today>("/v1/today")
+      .then((t) => {
+        setToday(t);
+        return api<StudyPlan>("/v1/plan").then(setPlan);
+      })
+      .catch(() => undefined);
     api<NewsItem[]>("/v1/news").then((n) => setHeadline(n[0] ?? null)).catch(() => undefined);
     api<PracticeSession[]>("/v1/sessions").then(setSessions).catch(() => undefined);
   }, []);
@@ -94,7 +103,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
           <span className="mono">{today ? `${MODE_LABEL[today.mode] ?? "Sesión de hoy"} · ${today.minutes} min` : "Sesión de hoy"}</span>
           <Round icon="arrow" size={40} />
         </span>
-        <span className="h-xl" style={{ fontSize: 42, maxWidth: 235, position: "relative", zIndex: 1 }}>{today?.title ?? " "}</span>
+        <span className="h-xl clamp3" style={{ fontSize: (today?.title.length ?? 0) > 28 ? 32 : 42, maxWidth: 235, position: "relative", zIndex: 1 }}>{today?.title ?? " "}</span>
         <span style={{ fontSize: 14, lineHeight: 1.4, maxWidth: 200, position: "relative", zIndex: 1 }}>{today?.detail}</span>
         <span style={{ position: "absolute", right: -10, bottom: 70 }}>
           <Mascot color={C.aqua} size={120} rotate={-8} mood="wow" />
@@ -106,6 +115,8 @@ export default function Home({ profile }: { profile: UserProfile }) {
           </span>
         </span>
       </button>
+
+      {plan && <WeekCard plan={plan} />}
 
       <div className="grid2">
         <Link to="/repaso" className="card mustard tile">

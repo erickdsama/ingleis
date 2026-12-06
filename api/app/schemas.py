@@ -41,6 +41,7 @@ class ProfileOut(BaseModel):
     interests: list[str]
     ui_language: str
     daily_minutes: int
+    sessions_per_week: int = 4
     onboarded: bool = False
 
 
@@ -56,6 +57,7 @@ class ProfileIn(BaseModel):
     interests: list[str] | None = Field(None, max_length=12)
     ui_language: str | None = None
     daily_minutes: int | None = Field(None, ge=5, le=90)
+    sessions_per_week: int | None = Field(None, ge=3, le=6)
     # Marks onboarding as done (sent by the last onboarding step).
     finish_onboarding: bool = False
 

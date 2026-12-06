@@ -86,6 +86,16 @@ export default function Profile({ profile, onChange }: { profile: UserProfile; o
           <span className="h-sm">{comfort}</span>
         </Link>
       </div>
+      <div className="grid2">
+        <button className="card periwinkle tile" onClick={() => void patch({ sessions_per_week: profile.sessions_per_week >= 6 ? 3 : profile.sessions_per_week + 1 })}>
+          <span className="mono">Por semana · toca</span>
+          <span className="h-md" style={{ fontSize: 34 }}>{profile.sessions_per_week} sesiones</span>
+        </button>
+        <Link to="/plan" className="card surface tile">
+          <span className="mono" style={{ color: C.aqua }}>Meta del mes</span>
+          <span className="h-sm">Tu plan →</span>
+        </Link>
+      </div>
       {error && <p className="error">{error}</p>}
       {usage && usage.budget_usd > 0 && (
         <div className="card surface" style={{ gap: 10 }}>

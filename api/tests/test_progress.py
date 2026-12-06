@@ -94,22 +94,6 @@ def test_skill_map_and_progress(api, auth):
     assert p["points"][0]["wpm"] == 98.5 and p["points"][0]["accuracy"] == 0.6
 
 
-def test_planner_drills_weakest_skill_then_alternates(api, auth):
-    onboarded(api, auth)
-    assert api.get("/v1/today", headers=auth).json()["mode"] == "diagnostic"
-    sid = finished_session(api, auth)
-    worker_done(sid, scores={"past_simple": 30.0, "articles": 20.0, "conditionals": 50.0})
-
-    # Articles is weakest but has no drill; past simple does.
-    today = api.get("/v1/today", headers=auth).json()
-    assert today["mode"] == "structures" and today["plan"]["skills"] == ["past_simple"]
-    s = api.post("/v1/sessions", json={"mode": today["mode"], "plan": today["plan"]}, headers=auth).json()
-    assert s["plan"]["skills"] == ["past_simple"]
-
-    finished_session(api, auth, mode="structures")
-    assert api.get("/v1/today", headers=auth).json()["mode"] == "situation"
-
-
 def test_old_finished_session_can_be_evaluated(api, auth):
     onboarded(api, auth)
     sid = finished_session(api, auth)

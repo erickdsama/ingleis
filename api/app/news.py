@@ -93,6 +93,15 @@ def fetch_gdelt(topic: str, client: httpx.Client | None = None) -> list[dict]:
     return out
 
 
+# HN links that aren't news a learner can talk about: code repos and Show/Ask/Launch posts.
+CODE_HOSTS = ("github.com", "gitlab.com", "codeberg.org", "sr.ht", "bitbucket.org", "huggingface.co")
+HN_PREFIXES = ("show hn", "ask hn", "launch hn", "tell hn")
+
+
+def is_hn_article(title: str, domain: str) -> bool:
+    return not (domain.endswith(CODE_HOSTS) or title.lower().startswith(HN_PREFIXES))
+
+
 def fetch_hn(_topic: str, client: httpx.Client | None = None, limit: int = 15) -> list[dict]:
     c = client or httpx.Client(timeout=10)
     ids = c.get(HN_TOP).json()[:limit]
@@ -100,12 +109,13 @@ def fetch_hn(_topic: str, client: httpx.Client | None = None, limit: int = 15) -
     for i in ids:
         it = c.get(HN_ITEM.format(id=i)).json() or {}
         url = it.get("url")
-        if it.get("type") != "story" or not url:
+        domain = urlparse(url or "").netloc.removeprefix("www.")
+        if it.get("type") != "story" or not url or not is_hn_article(it.get("title", ""), domain):
             continue
         out.append({
             "title": it.get("title", ""),
             "url": url,
-            "domain": urlparse(url).netloc.removeprefix("www."),
+            "domain": domain,
             "published_at": datetime.fromtimestamp(it.get("time", 0), tz=timezone.utc),
         })
     return out

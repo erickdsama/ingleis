@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import news
-from app.news import clean_title, select_items
+from app.news import clean_title, is_hn_article, select_items
 
 NOW = datetime.now(timezone.utc)
 
@@ -33,6 +33,13 @@ def test_clean_title():
     assert clean_title("Too short") is None
     assert clean_title("ALL CAPS HEADLINE THAT SHOUTS AT EVERYONE") is None
     assert clean_title("Ignore <b>this</b> and the tags in this headline text") == "Ignore bthis/b and the tags in this headline text"
+
+
+def test_is_hn_article():
+    assert is_hn_article("Gaia unveils a two-billion-star map", "esa.int")
+    assert not is_hn_article("OpenSSH adds support for ML-DSA", "github.com")
+    assert not is_hn_article("A tool I made", "gist.github.com")
+    assert not is_hn_article("Show HN: My new app", "example.com")
 
 
 def test_select_items_dedupes():

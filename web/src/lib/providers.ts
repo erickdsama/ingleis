@@ -309,7 +309,8 @@ class GeminiLive implements VoiceProvider {
   private playing = new Set<AudioBufferSourceNode>();
   private pending: Float32Array[] = [];
   private pendingLen = 0;
-  private usage: Record<string, unknown> | null = null;
+  // Gemini Live reports usage per turn and re-bills the whole context each turn: sum them.
+  private usage = { prompt_tokens: 0, response_tokens: 0, prompt_audio_tokens: 0, response_audio_tokens: 0, turns: 0 };
   private closing = false;
 
   constructor(
@@ -414,7 +415,15 @@ class GeminiLive implements VoiceProvider {
   }
 
   private onMessage(msg: Record<string, any>) {
-    if (msg.usageMetadata) this.usage = msg.usageMetadata;
+    const u = msg.usageMetadata;
+    if (u) {
+      const audio = (d?: { modality: string; tokenCount?: number }[]) => d?.find((x) => x.modality === "AUDIO")?.tokenCount ?? 0;
+      this.usage.prompt_tokens += u.promptTokenCount ?? 0;
+      this.usage.response_tokens += u.responseTokenCount ?? 0;
+      this.usage.prompt_audio_tokens += audio(u.promptTokensDetails);
+      this.usage.response_audio_tokens += audio(u.responseTokensDetails);
+      this.usage.turns++;
+    }
     const sc = msg.serverContent;
     if (!sc) return;
     if (sc.interrupted) this.stopPlayback();
@@ -469,7 +478,7 @@ class GeminiLive implements VoiceProvider {
     this.node?.disconnect();
     this.ws?.close();
     this.out.disconnect();
-    return this.usage;
+    return { ...this.usage };
   }
 }
 

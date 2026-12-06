@@ -40,15 +40,15 @@ export default function History() {
           {items.map((s) => {
             const total = s.user_speech_ms + s.tutor_speech_ms;
             return (
-              <div key={s.id} className="list-item">
+              <Link key={s.id} to={s.status === "finished" ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-item">
                 <div>
                   <div style={{ fontWeight: 600 }}>{MODE_NAMES[s.mode] ?? s.mode}</div>
                   <div className="label">{new Date(s.started_at ?? s.created_at).toLocaleDateString()}</div>
                 </div>
                 <div className="label">
-                  {Math.round(s.active_ms / 60000)} min{total ? ` · tú ${Math.round((s.user_speech_ms / total) * 100)}%` : ""}
+                  {s.status === "paused" ? "En pausa · " : ""}{Math.round(s.active_ms / 60000)} min{total ? ` · tú ${Math.round((s.user_speech_ms / total) * 100)}%` : ""}
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>

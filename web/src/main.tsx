@@ -13,6 +13,8 @@ import MicTest from "./pages/MicTest";
 import Onboarding from "./pages/Onboarding";
 import Profile from "./pages/Profile";
 import Results from "./pages/Results";
+import Room from "./pages/Room";
+import Summary from "./pages/Summary";
 
 /** Signed-in area: loads the profile once and sends unfinished onboarding to its flow. */
 function App() {
@@ -36,6 +38,8 @@ function App() {
       <Route path="/onboarding" element={<Onboarding profile={profile} onDone={setProfile} />} />
       <Route path="/perfil" element={<Profile profile={profile} onChange={setProfile} />} />
       <Route path="/historial" element={<History />} />
+      <Route path="/sesion/:id" element={<Room />} />
+      <Route path="/sesion/:id/resumen" element={<Summary />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

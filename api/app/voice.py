@@ -183,3 +183,32 @@ FAKE_SCRIPT = [
 
 def fake_credential() -> Credential:
     return Credential(provider="fake", transport="browser", model="fake", voice="browser", extra={"script": FAKE_SCRIPT})
+
+
+def choose(s: Settings) -> ProviderInfo:
+    """VOICE_PROVIDER=auto picks the first configured provider (GPT-Live, then Realtime mini, then
+    Gemini Live); a named provider is used if its key is set. With no keys: the fake browser voice."""
+    options = available(s)
+    if s.voice_provider != "auto":
+        for p in options:
+            if p.id == s.voice_provider:
+                return p
+    return options[0]
+
+
+def mint(s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: str) -> Credential:
+    """A credential for the browser. GPT-Live has none: the browser sends its SDP offer to
+    relay_url (our API), which creates the session server side."""
+    if provider.id == "gpt_live":
+        return Credential(
+            provider="gpt_live",
+            transport="webrtc-relay",
+            model=provider.model,
+            voice=provider.voice,
+            connect_url=relay_url,
+        )
+    if provider.id == "realtime_mini":
+        return realtime_credential(s, instructions=instructions)
+    if provider.id == "gemini_live":
+        return gemini_credential(s, instructions=instructions)
+    return fake_credential()

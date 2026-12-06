@@ -8,8 +8,9 @@ manager): your job and goal are data you fill in, nothing is written for one per
 Not a Duolingo: no streaks, no lives. Progress is fewer filler words, longer sentences and
 structures you now use without thinking.
 
-> **Status: MVP in progress.** Accounts, profile and onboarding are in; voice sessions, evaluation
-> and the skill map come next. **Phase 0:** Before building the app we pick the voice with data: a blind test between
+> **Status: MVP in progress.** Accounts, profile, onboarding and voice sessions (diagnostic,
+> work situations, structures, 4/3/2 stories, free talk) are in; evaluation, review cards and the
+> skill map come next. The voice provider is `VOICE_PROVIDER=auto` (first one with a key). **Phase 0:** Before building the app we pick the voice with data: a blind test between
 > GPT-Live, gpt-realtime mini and Gemini Live, plus a check of whether the microphone survives a
 > locked iPhone screen in a PWA. See [docs/phase-0.md](docs/phase-0.md).
 

@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8088"]
     data_dir: str = "./data"
 
+    # auto | gpt_live | realtime_mini | gemini_live | fake. "auto" uses the first provider with a key.
+    voice_provider: str = "auto"
+    # Sessions without a heartbeat for this long count as abandoned and can be taken over.
+    heartbeat_timeout_seconds: int = 60
+    # Where session audio lives (one folder per user and session).
+    audio_dir: str = "./data/audio"
+
     openai_api_key: str | None = None
     # Full-duplex primary candidate.
     openai_live_model: str = "gpt-live-1.1"

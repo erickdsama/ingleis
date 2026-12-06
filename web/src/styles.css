@@ -217,3 +217,5 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 }
 .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .list-item:last-child { border-bottom: 0; }
+.orb.holding { background: var(--mustard); }
+.btn.hold { user-select: none; -webkit-user-select: none; touch-action: none; }

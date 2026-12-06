@@ -1,0 +1,69 @@
+"""Content for sessions that doesn't need an LLM: work situations, structures and story topics.
+Written with {role} placeholders so they fit any profession. The adaptive planner and Claude-written
+scenarios replace the random pick later; these stay as the fallback and the fake-mode content."""
+
+import random
+
+SITUATIONS = [
+    {"id": "standup", "title": "Daily stand-up", "scenario": "You are their team lead in a daily stand-up. Ask what they did yesterday, what they'll do today and whether anything is blocking them as a {role}. Ask one follow-up on each."},
+    {"id": "delay", "title": "Explain a delay", "scenario": "You are a client who just learned that something the {role} promised will be late. Be polite but firm; ask why, what the new date is, and what they'll do so it doesn't happen again."},
+    {"id": "deadline", "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner needs more time. Push back a little and make them justify and propose an alternative."},
+    {"id": "raise", "title": "Ask for a raise", "scenario": "You are their manager in a one-on-one. They want to ask for a raise. Be friendly but ask for concrete examples of their impact as a {role}."},
+    {"id": "newcomer", "title": "Onboard a new colleague", "scenario": "You are a new colleague on your first day. Ask the {role} how things work on the team, what tools they use and what you should watch out for."},
+    {"id": "complaint", "title": "Handle a complaint", "scenario": "You are an unhappy customer or stakeholder. Something went wrong with the work of the {role}. Let them apologize, explain and offer a solution; stay a bit skeptical."},
+    {"id": "interview", "title": "Job interview", "scenario": "You are interviewing them for a {role} position. Ask about their experience, a hard problem they solved, and why they want the job."},
+    {"id": "smalltalk", "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine. Make small talk: weekend, current projects, something in the news. Keep it light."},
+]
+
+STRUCTURES = [
+    {"id": "present_perfect", "name": "present perfect (have/has + past participle)", "prompt": "experiences and things that started in the past and continue"},
+    {"id": "past_simple", "name": "past simple for finished events", "prompt": "what happened last week or on a past project"},
+    {"id": "conditionals_2", "name": "second conditional (if + past, would + verb)", "prompt": "imaginary situations at work"},
+    {"id": "past_perfect", "name": "past perfect (had + past participle)", "prompt": "what had already happened before a problem started"},
+    {"id": "passive", "name": "passive voice", "prompt": "processes and how things are done or were decided"},
+    {"id": "modals_advice", "name": "should / could / might for suggestions", "prompt": "advice for a colleague with a problem"},
+]
+
+STORY_TOPICS = [
+    "a time something went wrong at work and how you fixed it",
+    "the project you are proudest of",
+    "how you ended up in your current job",
+    "a day when everything went right",
+    "a difficult conversation you had with someone at work",
+]
+
+FREE_TOPICS = {
+    "technology": "a tool or app that changed how you work",
+    "business": "a company you admire and why",
+    "economy": "how prices have changed where you live",
+    "science": "a discovery or invention you find amazing",
+    "health": "habits that help you have energy at work",
+    "sports": "a team or athlete you follow",
+    "culture": "a series or movie you'd recommend",
+    "design": "a well-designed thing you use every day",
+    "education": "the best teacher or mentor you've had",
+    "environment": "what your city does well or badly for the environment",
+    "politics": "a public decision that affected your work",
+    "travel": "a place you'd like to work from for a month",
+}
+
+
+def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random | None = None) -> dict:
+    r = rng or random.Random()
+    if mode == "situation":
+        s = r.choice(SITUATIONS)
+        return {"title": s["title"], "situation": s["id"], "scenario": s["scenario"].format(role=role)}
+    if mode == "structures":
+        s = r.choice(STRUCTURES)
+        return {"title": s["name"].split(" (")[0].capitalize(), "structure": s["name"], "structure_prompt": s["prompt"], "targets": [s["name"]], "skills": [s["id"]]}
+    if mode == "story":
+        t = r.choice(STORY_TOPICS)
+        return {"title": "4/3/2: " + t, "topic": t}
+    if mode == "free":
+        picks = [FREE_TOPICS[i] for i in interests if i in FREE_TOPICS] or list(FREE_TOPICS.values())
+        topics = r.sample(picks, k=min(3, len(picks)))
+        return {"title": "Plática libre", "topics": "; ".join(topics), "topic_list": topics}
+    if mode == "diagnostic":
+        return {"title": "Plática de diagnóstico"}
+    s = r.choice(SITUATIONS)
+    return {"title": s["title"], "scenario": s["scenario"].format(role=role)}

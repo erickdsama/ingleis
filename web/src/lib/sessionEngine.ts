@@ -197,7 +197,7 @@ export class SessionEngine {
     if (append && prev?.who === who) lines[lines.length - 1] = { ...prev, text: prev.text + text };
     else {
       // A finished line goes to the server as an event; evaluation re-transcribes from audio anyway.
-      if (prev) this.event(prev.who === "tutor" ? "tutor_turn" : "user_turn", { text: prev.text });
+      if (prev) this.event(prev.who === "tutor" ? "tutor_turn" : "user_turn", { text: prev.text, start_ms: Math.round(prev.t * 1000) });
       lines.push({ who, text: text.trimStart(), t: Math.round(this.nowMs() / 100) / 10 });
     }
     this.set({ lines });
@@ -209,12 +209,17 @@ export class SessionEngine {
     this.last = now;
     const mic = rms(this.micAn, this.buf);
     const out = this.provider?.outputLevel() ?? 0;
+    // Tutor speech intervals let the evaluator drop words the mic picked up from the speaker.
     if (out > TUTOR_ON) {
       this.tutorOffSince = 0;
+      if (!this.tutorOn) this.event("tutor_speech_started");
       this.tutorOn = true;
     } else if (this.tutorOn) {
       if (!this.tutorOffSince) this.tutorOffSince = now;
-      else if (now - this.tutorOffSince > TUTOR_OFF_MS) this.tutorOn = false;
+      else if (now - this.tutorOffSince > TUTOR_OFF_MS) {
+        this.tutorOn = false;
+        this.event("tutor_speech_stopped");
+      }
     }
     const micOn = mic > (this.tutorOn ? MIC_ON_OVER_TUTOR : MIC_ON);
     if (micOn) {
@@ -279,7 +284,7 @@ export class SessionEngine {
     this.timers.forEach((t) => window.clearInterval(t));
     this.timers = [];
     const last = this.state.lines[this.state.lines.length - 1];
-    if (last) this.event(last.who === "tutor" ? "tutor_turn" : "user_turn", { text: last.text });
+    if (last) this.event(last.who === "tutor" ? "tutor_turn" : "user_turn", { text: last.text, start_ms: Math.round(last.t * 1000) });
     await this.provider?.close().catch(() => null);
     this.provider = null;
     await this.recorder?.stop();

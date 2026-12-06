@@ -4,6 +4,8 @@ import uuid
 # Tests need a Postgres. `docker compose up -d db` exposes one on 127.0.0.1:5442.
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://ingleis:ingleis@localhost:5442/ingleis_test")
 
+os.environ.setdefault("QUEUE_BACKEND", "memory")
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 

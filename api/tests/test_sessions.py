@@ -68,8 +68,13 @@ def test_full_lifecycle_with_fake_voice(api, auth):
 
     api.post(f"/v1/sessions/{sid}/connected", json=C, headers=auth)
     done = api.post(f"/v1/sessions/{sid}/finish", json=C | {"user_speech_ms": 300_000, "tutor_speech_ms": 120_000}, headers=auth).json()
-    assert done["status"] == "finished" and done["user_speech_ms"] == 300_000 and done["ended_at"]
-    assert api.post(f"/v1/sessions/{sid}/finish", json=C, headers=auth).json()["status"] == "finished"
+    # Finishing hands the session to the evaluator (one job, even if finish is sent twice).
+    from app import queue
+
+    assert done["status"] == "evaluating" and done["user_speech_ms"] == 300_000 and done["ended_at"]
+    assert api.post(f"/v1/sessions/{sid}/finish", json=C, headers=auth).json()["status"] == "evaluating"
+    assert [j for j in queue.memory_jobs if j["session_id"] == sid] == [{"kind": "evaluate_session", "session_id": sid}]
+    assert api.get(f"/v1/sessions/{sid}/evaluation", headers=auth).json()["status"] == "queued"
     assert [s["id"] for s in api.get("/v1/sessions", headers=auth).json()] == [sid]
     # Closed sessions take no more events.
     assert api.post(f"/v1/sessions/{sid}/events", json=C | ev, headers=auth).status_code == 409

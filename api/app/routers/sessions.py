@@ -8,10 +8,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from .. import catalog, voice
+from .. import catalog, queue, voice
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
-from ..models import AudioChunk, PracticeSession, Profile, SessionEvent
+from ..models import AudioChunk, Evaluation, PracticeSession, Profile, SessionEvent
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
 from ..scenarios import plan_for
 from ..schemas import SessionIn, SessionOut
@@ -273,10 +273,23 @@ class FinishIn(ClientIn):
     tutor_speech_ms: int = Field(0, ge=0)
 
 
+def start_evaluation(db, s: PracticeSession) -> None:
+    """Hands the session to the worker. Same transaction as the state change, so a session is
+    never left "evaluating" without a job."""
+    transition(db, s, "evaluating")
+    ev = db.get(Evaluation, s.id)
+    if ev is None:
+        db.add(Evaluation(session_id=s.id, user_id=s.user_id, status="queued"))
+    else:
+        ev.status, ev.error = "queued", None
+    db.flush()
+    queue.enqueue(db, queue.EvaluateSessionArgs(session_id=str(s.id)))
+
+
 @router.post("/sessions/{session_id}/finish", response_model=SessionOut)
 def finish_session(session_id: uuid.UUID, body: FinishIn, user: CurrentUser, db: DB):
     s = _session(db, session_id, user)
-    if s.status == "finished":
+    if s.status in ("finished", "evaluating", "evaluated", "failed"):
         return s
     _require_client(s, body.client_id)
     if s.status == "connecting":
@@ -288,5 +301,6 @@ def finish_session(session_id: uuid.UUID, body: FinishIn, user: CurrentUser, db:
     s.tutor_speech_ms += body.tutor_speech_ms
     s.active_client_id = None
     s.instructions = None
+    start_evaluation(db, s)
     db.commit()
     return s

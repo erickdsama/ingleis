@@ -132,3 +132,94 @@ export interface PracticeSession {
   ended_at: string | null;
   created_at: string;
 }
+
+export interface ReviewItem {
+  id: string;
+  session_id: string | null;
+  skill_key: string | null;
+  skill_name: string | null;
+  category: string;
+  said: string;
+  better: string;
+  why: string;
+  t_ms: number;
+  severity: number;
+  status: string;
+  step: number;
+  reps: number;
+  due_at: string;
+}
+
+export interface Delivery {
+  speaking_ms: number;
+  words: number;
+  wpm: number;
+  long_pauses: { start_ms: number; duration_ms: number }[];
+  fillers: Record<string, number>;
+  filler_total: number;
+  filler_per_min: number;
+}
+
+export interface EvaluationContent {
+  summary_es: string;
+  level_estimate: string;
+  strength: { t_ms: number; quote: string; note_es: string };
+  corrections: { t_ms: number; said: string; better: string; category: string; skill: string; why_es: string; severity: number }[];
+  skills: { key: string; score: number; evidence_es: string }[];
+  next_steps_es: string[];
+}
+
+export interface Evaluation {
+  status: "queued" | "done" | "failed";
+  session_status: string;
+  insufficient: boolean;
+  error: string | null;
+  attempts: number;
+  content: EvaluationContent | null;
+  delivery: Delivery | null;
+  caf: { accuracy?: number; words_per_unit?: number; clauses_per_unit?: number; wpm?: number } | null;
+  turns: { speaker: string; t_ms: number; text: string }[];
+  duration_ms: number;
+  transcriber: string | null;
+  corrections: ReviewItem[];
+}
+
+export interface ReviewDeck {
+  due: number;
+  active: number;
+  mastered: number;
+  items: ReviewItem[];
+}
+
+export interface Skill {
+  key: string;
+  kind: string;
+  cefr: string;
+  name: string;
+  name_en: string;
+  score: number | null;
+  samples: number;
+  errors: number;
+  due_reviews: number;
+}
+
+export interface Progress {
+  sessions: number;
+  minutes_total: number;
+  minutes_week: number;
+  speaking_minutes_total: number;
+  level: string | null;
+  points: {
+    session_id: string;
+    date: string;
+    mode: string;
+    title: string;
+    minutes: number;
+    talk_share: number | null;
+    wpm: number | null;
+    filler_per_min: number | null;
+    accuracy: number | null;
+    words_per_unit: number | null;
+    level: string | null;
+  }[];
+}

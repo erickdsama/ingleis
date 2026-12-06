@@ -18,10 +18,10 @@ SITUATIONS = [
 STRUCTURES = [
     {"id": "present_perfect", "name": "present perfect (have/has + past participle)", "prompt": "experiences and things that started in the past and continue"},
     {"id": "past_simple", "name": "past simple for finished events", "prompt": "what happened last week or on a past project"},
-    {"id": "conditionals_2", "name": "second conditional (if + past, would + verb)", "prompt": "imaginary situations at work"},
+    {"id": "conditionals", "name": "second conditional (if + past, would + verb)", "prompt": "imaginary situations at work"},
     {"id": "past_perfect", "name": "past perfect (had + past participle)", "prompt": "what had already happened before a problem started"},
     {"id": "passive", "name": "passive voice", "prompt": "processes and how things are done or were decided"},
-    {"id": "modals_advice", "name": "should / could / might for suggestions", "prompt": "advice for a colleague with a problem"},
+    {"id": "modals", "name": "should / could / might for suggestions", "prompt": "advice for a colleague with a problem"},
 ]
 
 STORY_TOPICS = [
@@ -48,13 +48,16 @@ FREE_TOPICS = {
 }
 
 
-def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random | None = None) -> dict:
+STRUCTURE_IDS = {s["id"] for s in STRUCTURES}
+
+
+def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random | None = None, structure: str | None = None) -> dict:
     r = rng or random.Random()
     if mode == "situation":
         s = r.choice(SITUATIONS)
         return {"title": s["title"], "situation": s["id"], "scenario": s["scenario"].format(role=role)}
     if mode == "structures":
-        s = r.choice(STRUCTURES)
+        s = next((x for x in STRUCTURES if x["id"] == structure), None) or r.choice(STRUCTURES)
         return {"title": s["name"].split(" (")[0].capitalize(), "structure": s["name"], "structure_prompt": s["prompt"], "targets": [s["name"]], "skills": [s["id"]]}
     if mode == "story":
         t = r.choice(STORY_TOPICS)

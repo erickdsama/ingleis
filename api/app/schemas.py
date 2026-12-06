@@ -129,10 +129,11 @@ class SessionOut(BaseModel):
 
 
 class TodayOut(BaseModel):
-    """What the home screen proposes. A stub planner for now; the adaptive one comes with evaluation."""
+    """What the home screen proposes. `plan` goes back unchanged when the session is created."""
 
     mode: str
     minutes: int
     title: str
     detail: str
     reviews: int = 0
+    plan: dict[str, Any] = Field(default_factory=dict)

@@ -66,14 +66,16 @@ export default function History() {
           ))}
         </div>
       )}
-      {working.length === 0 && skills.some((k) => k.level !== "unseen") && (
-        <Link to="/habilidades" className="card surface">
-          <span className="row between">
-            <span className="mono muted">Tus habilidades</span>
-            <span className="mono" style={{ color: C.aqua }}>Ver tu mapa</span>
-          </span>
+      <div className="grid2">
+        <Link to="/habilidades" className="card surface tile" style={{ minHeight: 96 }}>
+          <span className="mono" style={{ color: C.aqua }}>Tu mapa</span>
+          <span className="h-sm" style={{ fontSize: 20 }}>Tus habilidades</span>
         </Link>
-      )}
+        <Link to="/tips" className="card surface tile" style={{ minHeight: 96 }}>
+          <span className="mono" style={{ color: C.mustard }}>1 min</span>
+          <span className="h-sm" style={{ fontSize: 20 }}>Gramática rápida</span>
+        </Link>
+      </div>
       {items && items.length === 0 && (
         <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "flex-end" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>

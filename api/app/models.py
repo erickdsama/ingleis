@@ -227,3 +227,27 @@ class UsageRecord(Base):
     kind: Mapped[str] = mapped_column(String(40))
     quantity: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = created_at()
+
+
+class NewsItem(Base):
+    """A headline from a public source (GDELT, Hacker News). Shared by all users: we keep only the
+    headline, source and link, never the article text."""
+
+    __tablename__ = "news_items"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    source: Mapped[str] = mapped_column(String(20))  # gdelt | hn
+    topic: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(Text, unique=True)
+    domain: Mapped[str] = mapped_column(String(255))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = created_at()
+
+
+class NewsFetch(Base):
+    """When each topic was last fetched, so we ask the sources at most every few hours."""
+
+    __tablename__ = "news_fetches"
+    topic: Mapped[str] = mapped_column(String(40), primary_key=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ok: Mapped[bool] = mapped_column(Boolean, default=True)

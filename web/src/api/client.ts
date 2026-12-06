@@ -223,3 +223,13 @@ export interface Progress {
     level: string | null;
   }[];
 }
+
+export type NewsItem = {
+  id: string;
+  topic: string;
+  title: string;
+  url: string;
+  domain: string;
+  source: string;
+  published_at: string;
+};

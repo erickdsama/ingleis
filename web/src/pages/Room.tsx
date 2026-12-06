@@ -78,7 +78,8 @@ function Live({ session }: { session: PracticeSession }) {
 
   if (DONE.has(session.status)) return <Navigate to={`/sesion/${session.id}/resumen`} replace />;
 
-  const title = String(session.plan.title ?? "Práctica");
+  const news = session.mode === "news" ? (session.plan as { headline?: string; url?: string; domain?: string }) : null;
+  const title = news ? "Noticias del día" : String(session.plan.title ?? "Práctica");
   const label = `${MODE_LABEL[session.mode] ?? session.mode} · ${session.planned_minutes} min`;
   const dropped = s.phase === "paused" && (s.pauseReason === "network" || s.pauseReason === "device");
 
@@ -110,7 +111,21 @@ function Live({ session }: { session: PracticeSession }) {
         ) : (
           <>
             <h1 className="h-xl">{title}</h1>
-            {brief(session) && (
+            {news?.headline && (
+              <div className="card coral" style={{ flexDirection: "row", alignItems: "flex-end" }}>
+                <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <span className="mono">El titular</span>
+                  <span className="h-sm">{news.headline}</span>
+                  {news.url?.startsWith("http") && (
+                    <a href={news.url} target="_blank" rel="noopener noreferrer" className="mono" style={{ textDecoration: "underline" }}>
+                      Leer en {news.domain} ↗
+                    </a>
+                  )}
+                </span>
+                <Mascot color={C.aqua} size={76} rotate={-8} mood="wow" />
+              </div>
+            )}
+            {!news && brief(session) && (
               <div className="card coral" style={{ flexDirection: "row", alignItems: "flex-end" }}>
                 <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <span className="mono">{paused ? "Donde se quedaron" : "De qué va"}</span>

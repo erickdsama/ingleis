@@ -7,12 +7,12 @@ import random
 SITUATIONS = [
     {"id": "standup", "title": "Daily stand-up", "scenario": "You are their team lead in a daily stand-up. Ask what they did yesterday, what they'll do today and whether anything is blocking them as a {role}. Ask one follow-up on each."},
     {"id": "delay", "title": "Explain a delay", "scenario": "You are a client who just learned that something the {role} promised will be late. Be polite but firm; ask why, what the new date is, and what they'll do so it doesn't happen again."},
-    {"id": "deadline", "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner needs more time. Push back a little and make them justify and propose an alternative."},
+    {"id": "deadline", "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner, a {role}, needs more time. Push back a little and make them justify and propose an alternative."},
     {"id": "raise", "title": "Ask for a raise", "scenario": "You are their manager in a one-on-one. They want to ask for a raise. Be friendly but ask for concrete examples of their impact as a {role}."},
     {"id": "newcomer", "title": "Onboard a new colleague", "scenario": "You are a new colleague on your first day. Ask the {role} how things work on the team, what tools they use and what you should watch out for."},
     {"id": "complaint", "title": "Handle a complaint", "scenario": "You are an unhappy customer or stakeholder. Something went wrong with the work of the {role}. Let them apologize, explain and offer a solution; stay a bit skeptical."},
     {"id": "interview", "title": "Job interview", "scenario": "You are interviewing them for a {role} position. Ask about their experience, a hard problem they solved, and why they want the job."},
-    {"id": "smalltalk", "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine. Make small talk: weekend, current projects, something in the news. Keep it light."},
+    {"id": "smalltalk", "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine; they work as a {role}. Make small talk: weekend, current projects, something in the news. Keep it light."},
 ]
 
 STRUCTURES = [

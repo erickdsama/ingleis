@@ -9,7 +9,7 @@ Conventions (same as Cracker):
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -131,4 +131,99 @@ class AudioChunk(Base):
     path: Mapped[str] = mapped_column(String(400))
     bytes: Mapped[int] = mapped_column(Integer)
     mime: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = created_at()
+
+
+class Evaluation(Base):
+    """What the evaluator made of one session: transcript (learner words from the recording, tutor
+    lines from the provider), delivery metrics, and the model's corrections and skill scores."""
+
+    __tablename__ = "evaluations"
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("practice_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = owner()
+    # queued | done | failed
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    # Too little learner speech to judge fairly: metrics only, no corrections.
+    insufficient: Mapped[bool] = mapped_column(Boolean, default=False)
+    prompt_version: Mapped[str | None] = mapped_column(String(40))
+    model: Mapped[str | None] = mapped_column(String(64))
+    transcriber: Mapped[str | None] = mapped_column(String(40))
+    transcript: Mapped[dict | None] = mapped_column(JSONB)
+    delivery: Mapped[dict | None] = mapped_column(JSONB)
+    # Complexity, accuracy, fluency numbers (AS-units counted by the model).
+    caf: Mapped[dict | None] = mapped_column(JSONB)
+    content: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = created_at()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, server_default=func.now())
+
+
+class Skill(Base):
+    """Written from app/skills.py at startup; the worker reads the keys from here."""
+
+    __tablename__ = "skills"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    cefr: Mapped[str] = mapped_column(String(4))
+    name_es: Mapped[str] = mapped_column(String(80))
+    name_en: Mapped[str] = mapped_column(String(80))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SkillScore(Base):
+    """The learner's current level per skill, 0-100, smoothed over sessions."""
+
+    __tablename__ = "skill_scores"
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    skill_key: Mapped[str] = mapped_column(String(40), ForeignKey("skills.key", ondelete="CASCADE"), primary_key=True)
+    score: Mapped[float] = mapped_column(Float)
+    samples: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, server_default=func.now())
+
+
+class ReviewItem(Base):
+    """One correction to practice again: what the learner said, a better way, and why. Scheduled
+    with growing intervals (spaced repetition); the learner can flag it when it wasn't an error."""
+
+    __tablename__ = "review_items"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("practice_sessions.id", ondelete="SET NULL"), index=True
+    )
+    skill_key: Mapped[str | None] = mapped_column(String(40), ForeignKey("skills.key", ondelete="SET NULL"))
+    category: Mapped[str] = mapped_column(String(20))
+    said: Mapped[str] = mapped_column(Text)
+    better: Mapped[str] = mapped_column(Text)
+    why: Mapped[str] = mapped_column(Text)
+    t_ms: Mapped[int] = mapped_column(Integer, default=0)
+    severity: Mapped[int] = mapped_column(Integer, default=2)
+    # active | mastered | flagged
+    status: Mapped[str] = mapped_column(String(20), default="active", index=True)
+    flag_reason: Mapped[str | None] = mapped_column(String(200))
+    step: Mapped[int] = mapped_column(Integer, default=0)
+    reps: Mapped[int] = mapped_column(Integer, default=0)
+    lapses: Mapped[int] = mapped_column(Integer, default=0)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()
+
+
+class UsageRecord(Base):
+    """Metered spend per session (voice minutes, LLM tokens, transcription minutes), for the
+    monthly budget cap."""
+
+    __tablename__ = "usage_records"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = owner()
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("practice_sessions.id", ondelete="SET NULL"), index=True
+    )
+    provider: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(40))
+    quantity: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = created_at()

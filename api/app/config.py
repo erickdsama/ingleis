@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     heartbeat_timeout_seconds: int = 60
     # Where session audio lives (one folder per user and session).
     audio_dir: str = "./data/audio"
+    # river (Go worker picks jobs from Postgres) | memory (tests)
+    queue_backend: str = "river"
 
     openai_api_key: str | None = None
     # Full-duplex primary candidate.

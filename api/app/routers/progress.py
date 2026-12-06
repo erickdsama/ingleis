@@ -1,0 +1,284 @@
+"""Results of practice: a session's evaluation, the review deck (spaced repetition of the learner's
+own corrections), the skill map and progress over time."""
+
+import uuid
+from datetime import timedelta
+from typing import Any, Literal
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+
+from ..deps import DB, CurrentUser, api_error, get_owned
+from ..models import Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
+from ..session_state import now
+from .sessions import start_evaluation
+
+router = APIRouter(tags=["progress"])
+
+# Days until the next review after each successful recall. A success after the last interval
+# masters the card.
+INTERVALS_DAYS = [1, 3, 7, 16, 35]
+AGAIN_MINUTES = 10
+
+
+class ReviewItemOut(BaseModel):
+    id: uuid.UUID
+    session_id: uuid.UUID | None
+    skill_key: str | None
+    skill_name: str | None = None
+    category: str
+    said: str
+    better: str
+    why: str
+    t_ms: int
+    severity: int
+    status: str
+    step: int
+    reps: int
+    due_at: Any
+
+
+def _item_out(it: ReviewItem, names: dict[str, str]) -> ReviewItemOut:
+    return ReviewItemOut(
+        id=it.id,
+        session_id=it.session_id,
+        skill_key=it.skill_key,
+        skill_name=names.get(it.skill_key or ""),
+        category=it.category,
+        said=it.said,
+        better=it.better,
+        why=it.why,
+        t_ms=it.t_ms,
+        severity=it.severity,
+        status=it.status,
+        step=it.step,
+        reps=it.reps,
+        due_at=it.due_at,
+    )
+
+
+def _skill_names(db) -> dict[str, str]:
+    return {k: n for k, n in db.execute(select(Skill.key, Skill.name_es))}
+
+
+class EvaluationOut(BaseModel):
+    status: str  # queued | done | failed
+    session_status: str
+    insufficient: bool = False
+    error: str | None = None
+    attempts: int = 0
+    content: dict[str, Any] | None = None
+    delivery: dict[str, Any] | None = None
+    caf: dict[str, Any] | None = None
+    turns: list[dict[str, Any]] = Field(default_factory=list)
+    duration_ms: int = 0
+    transcriber: str | None = None
+    corrections: list[ReviewItemOut] = Field(default_factory=list)
+
+
+@router.get("/sessions/{session_id}/evaluation", response_model=EvaluationOut)
+def get_evaluation(session_id: uuid.UUID, user: CurrentUser, db: DB):
+    s = get_owned(db, PracticeSession, session_id, user, "Session")
+    ev = db.get(Evaluation, s.id)
+    if ev is None:
+        raise api_error(404, "not_evaluated", "This session has no evaluation")
+    names = _skill_names(db)
+    items = db.scalars(select(ReviewItem).where(ReviewItem.session_id == s.id).order_by(ReviewItem.t_ms))
+    tr = ev.transcript or {}
+    return EvaluationOut(
+        status=ev.status,
+        session_status=s.status,
+        insufficient=ev.insufficient,
+        # Internal errors stay in the server log; the learner only needs to know it failed.
+        error="evaluation_failed" if ev.status == "failed" else None,
+        attempts=ev.attempts,
+        content=ev.content,
+        delivery=ev.delivery,
+        caf=ev.caf,
+        turns=tr.get("turns", []),
+        duration_ms=tr.get("duration_ms", 0),
+        transcriber=ev.transcriber,
+        corrections=[_item_out(i, names) for i in items],
+    )
+
+
+@router.post("/sessions/{session_id}/evaluation/retry", response_model=EvaluationOut)
+def retry_evaluation(session_id: uuid.UUID, user: CurrentUser, db: DB):
+    s = get_owned(db, PracticeSession, session_id, user, "Session")
+    if s.status != "failed":
+        raise api_error(409, "not_failed", "Only a failed evaluation can be retried")
+    start_evaluation(db, s)
+    db.commit()
+    return get_evaluation(session_id, user, db)
+
+
+class ReviewDeckOut(BaseModel):
+    due: int
+    active: int
+    mastered: int
+    items: list[ReviewItemOut]
+
+
+@router.get("/review", response_model=ReviewDeckOut)
+def review_deck(user: CurrentUser, db: DB, limit: int = Query(20, ge=1, le=50)):
+    """Due cards first (oldest due first). Counts let the home screen show "3 repasos"."""
+    counts = dict(
+        db.execute(select(ReviewItem.status, func.count()).where(ReviewItem.user_id == user.id).group_by(ReviewItem.status)).all()
+    )
+    due_q = select(ReviewItem).where(ReviewItem.user_id == user.id, ReviewItem.status == "active", ReviewItem.due_at <= now())
+    due = db.scalar(select(func.count()).select_from(due_q.subquery())) or 0
+    items = db.scalars(due_q.order_by(ReviewItem.due_at, ReviewItem.severity.desc()).limit(limit)).all()
+    names = _skill_names(db)
+    return ReviewDeckOut(
+        due=due, active=counts.get("active", 0), mastered=counts.get("mastered", 0), items=[_item_out(i, names) for i in items]
+    )
+
+
+class ReviewIn(BaseModel):
+    # again: didn't get it, see it again in a few minutes. good: got it, wait longer next time.
+    result: Literal["again", "good"]
+
+
+@router.post("/review/{item_id}", response_model=ReviewItemOut)
+def review_item(item_id: uuid.UUID, body: ReviewIn, user: CurrentUser, db: DB):
+    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    if it.status != "active":
+        raise api_error(409, "not_active", "This card is not in the deck")
+    at = now()
+    it.reps += 1
+    it.last_reviewed_at = at
+    if body.result == "again":
+        it.step = 0
+        it.lapses += 1
+        it.due_at = at + timedelta(minutes=AGAIN_MINUTES)
+    else:
+        if it.step >= len(INTERVALS_DAYS):
+            it.status = "mastered"
+        else:
+            it.due_at = at + timedelta(days=INTERVALS_DAYS[it.step])
+            it.step += 1
+    db.commit()
+    return _item_out(it, _skill_names(db))
+
+
+class FlagIn(BaseModel):
+    reason: str = Field("not_an_error", max_length=200)
+
+
+@router.post("/review/{item_id}/flag", response_model=ReviewItemOut)
+def flag_item(item_id: uuid.UUID, body: FlagIn, user: CurrentUser, db: DB):
+    """"That wasn't an error" (or a bad transcription): out of the deck, and kept for prompt tuning."""
+    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    it.status = "flagged"
+    it.flag_reason = body.reason
+    db.commit()
+    return _item_out(it, _skill_names(db))
+
+
+class SkillOut(BaseModel):
+    key: str
+    kind: str
+    cefr: str
+    name: str
+    name_en: str
+    score: float | None
+    samples: int
+    errors: int
+    due_reviews: int
+
+
+@router.get("/skills", response_model=list[SkillOut])
+def skills(user: CurrentUser, db: DB):
+    """The whole map: skills never observed come back with score null (shown as "sin datos")."""
+    scores = {s.skill_key: s for s in db.scalars(select(SkillScore).where(SkillScore.user_id == user.id))}
+    due = dict(
+        db.execute(
+            select(ReviewItem.skill_key, func.count())
+            .where(ReviewItem.user_id == user.id, ReviewItem.status == "active", ReviewItem.due_at <= now())
+            .group_by(ReviewItem.skill_key)
+        ).all()
+    )
+    out = []
+    for sk in db.scalars(select(Skill).order_by(Skill.position)):
+        sc = scores.get(sk.key)
+        out.append(
+            SkillOut(
+                key=sk.key,
+                kind=sk.kind,
+                cefr=sk.cefr,
+                name=sk.name_es,
+                name_en=sk.name_en,
+                score=round(sc.score, 1) if sc else None,
+                samples=sc.samples if sc else 0,
+                errors=sc.errors if sc else 0,
+                due_reviews=due.get(sk.key, 0),
+            )
+        )
+    return out
+
+
+class ProgressPoint(BaseModel):
+    session_id: uuid.UUID
+    date: Any
+    mode: str
+    title: str
+    minutes: float
+    talk_share: float | None
+    wpm: float | None
+    filler_per_min: float | None
+    accuracy: float | None
+    words_per_unit: float | None
+    level: str | None
+
+
+class ProgressOut(BaseModel):
+    sessions: int
+    minutes_total: float
+    minutes_week: float
+    speaking_minutes_total: float
+    level: str | None
+    points: list[ProgressPoint]
+
+
+@router.get("/progress", response_model=ProgressOut)
+def progress(user: CurrentUser, db: DB, limit: int = Query(30, ge=1, le=100)):
+    """Per evaluated session, oldest first, for the trend charts; plus totals."""
+    rows = db.execute(
+        select(PracticeSession, Evaluation)
+        .join(Evaluation, Evaluation.session_id == PracticeSession.id)
+        .where(PracticeSession.user_id == user.id, Evaluation.status == "done")
+        .order_by(PracticeSession.created_at.desc())
+        .limit(limit)
+    ).all()
+    points = []
+    for s, ev in reversed(rows):
+        d, caf, c = ev.delivery or {}, ev.caf or {}, ev.content or {}
+        total = s.user_speech_ms + s.tutor_speech_ms
+        points.append(
+            ProgressPoint(
+                session_id=s.id,
+                date=s.ended_at or s.created_at,
+                mode=s.mode,
+                title=str((s.plan or {}).get("title", "")),
+                minutes=round(s.active_ms / 60_000, 1),
+                talk_share=round(s.user_speech_ms / total, 2) if total else None,
+                wpm=d.get("wpm") if not ev.insufficient else None,
+                filler_per_min=d.get("filler_per_min") if not ev.insufficient else None,
+                accuracy=caf.get("accuracy"),
+                words_per_unit=caf.get("words_per_unit"),
+                level=c.get("level_estimate"),
+            )
+        )
+    done = ["finished", "evaluating", "evaluated", "failed"]
+    base = select(PracticeSession).where(PracticeSession.user_id == user.id, PracticeSession.status.in_(done))
+    all_s = db.scalars(base).all()
+    week_ago = now() - timedelta(days=7)
+    return ProgressOut(
+        sessions=len(all_s),
+        minutes_total=round(sum(s.active_ms for s in all_s) / 60_000, 1),
+        minutes_week=round(sum(s.active_ms for s in all_s if (s.ended_at or s.created_at) >= week_ago) / 60_000, 1),
+        speaking_minutes_total=round(sum(s.user_speech_ms for s in all_s) / 60_000, 1),
+        level=next((p.level for p in reversed(points) if p.level), None),
+        points=points,
+    )

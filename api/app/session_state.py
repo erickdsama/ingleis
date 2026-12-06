@@ -3,7 +3,8 @@ closed tab or a dropped network never loses the session.
 
 created -> connecting -> live <-> paused
 connecting -> created (first connection failed) | paused (a reconnection failed)
-live | paused -> finished          (evaluation states come with the evaluator)
+live | paused -> finished -> evaluating -> evaluated | failed
+failed -> evaluating               (retry; the audio is kept)
 """
 
 from datetime import datetime, timezone
@@ -16,6 +17,10 @@ TRANSITIONS: dict[str, set[str]] = {
     "connecting": {"live", "created", "paused"},
     "live": {"paused", "finished"},
     "paused": {"connecting", "finished"},
+    "finished": {"evaluating"},
+    "evaluating": {"evaluated", "failed"},
+    "failed": {"evaluating"},
+    "evaluated": {"evaluating"},
 }
 
 OPEN = {"connecting", "live", "paused"}

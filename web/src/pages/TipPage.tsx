@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { api, type PracticeSession, type SkillDetail } from "../api/client";
+import { Navigate, useParams } from "react-router-dom";
+import { api, type SkillDetail } from "../api/client";
 import { BottomNav, C, Cta, Icon, Mascot, Tag } from "../components/ui";
 import { TIP_BY_ID } from "../lib/tips";
 import { when } from "../lib/when";
@@ -28,10 +28,8 @@ function Timeline() {
 /** One quick grammar rule: the contrast, examples (with your own slip when there is one), the trap. */
 export default function TipPage() {
   const { id = "" } = useParams();
-  const nav = useNavigate();
   const tip = TIP_BY_ID[id];
   const [mine, setMine] = useState<{ said: string; date: string } | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setMine(null);
@@ -43,16 +41,6 @@ export default function TipPage() {
   }, [tip]);
 
   if (!tip) return <Navigate to="/tips" replace />;
-
-  const drill = async () => {
-    setBusy(true);
-    try {
-      const s = await api<PracticeSession>("/v1/sessions", { method: "POST", json: { mode: "structures", planned_minutes: 15, plan: { skill: tip.drill } } });
-      nav(`/sesion/${s.id}`);
-    } catch {
-      setBusy(false);
-    }
-  };
 
   const examples = mine ? [...tip.examples.filter((e) => e.ok), { ok: false, text: mine.said, mine: true }] : tip.examples;
 
@@ -102,8 +90,8 @@ export default function TipPage() {
         </span>
         <Mascot color={C.aqua} size={64} mood="oh" />
       </div>
-      <Cta disabled={busy} icon="mic" onClick={() => void drill()}>
-        Practicar · 15 min
+      <Cta to={`/tips/${tip.id}/drill`} icon="mic">
+        Practicar · 3 min
       </Cta>
       <BottomNav />
     </main>

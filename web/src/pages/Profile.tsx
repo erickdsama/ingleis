@@ -109,6 +109,7 @@ export default function Profile({ profile, onChange }: { profile: UserProfile; o
       )}
       <div className="card surface" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div className="list-row"><span>Correo</span><span className="mono muted" style={{ textTransform: "none" }}>{email}</span></div>
+        <Link to="/perfil/llaves" className="list-row"><span>Tus llaves de API</span><span className="mono" style={{ color: C.aqua }}>Ver →</span></Link>
         <Link to="/fase0" className="list-row"><span>Laboratorio de voces</span><span className="mono" style={{ color: C.mustard }}>Fase 0 →</span></Link>
         <button className="list-row" onClick={logout} style={{ width: "100%", background: "none", border: 0, borderBottom: `1px solid var(--line)` }}><span>Salir</span><span className="mono muted">→</span></button>
         <button className="list-row" onClick={() => void remove()} style={{ width: "100%", background: "none", border: 0, color: C.coral }}><span>Borrar mi cuenta</span><span className="mono">×</span></button>

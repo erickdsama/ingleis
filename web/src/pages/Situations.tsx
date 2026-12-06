@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { api, type PracticeSession } from "../api/client";
+import { BottomNav, C, Round, TopTitle } from "../components/ui";
+import "../skills.css";
+
+type Item = { id: string; title: string; who: string; minutes: number };
+const BG = [C.aqua, C.coral, C.mustard, C.periwinkle];
+
+/** Work situations to role-play, worded for your job, or one you describe. */
+export default function Situations() {
+  const nav = useNavigate();
+  const [data, setData] = useState<{ role: string; items: Item[] } | null>(null);
+  const [custom, setCustom] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ role: string; items: Item[] }>("/v1/situations").then(setData).catch(() => setData({ role: "", items: [] }));
+  }, []);
+
+  const go = async (key: string, plan: Record<string, string>, minutes: number) => {
+    setBusy(key);
+    try {
+      const s = await api<PracticeSession>("/v1/sessions", { method: "POST", json: { mode: "situation", planned_minutes: minutes, plan } });
+      nav(`/sesion/${s.id}`);
+    } catch {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <main className="screen">
+      <TopTitle title="En el trabajo" />
+      {data?.role && <p className="lead" style={{ marginTop: -6 }}>Pensadas para tu trabajo: {data.role}.</p>}
+      {data?.items.map((it, k) => {
+        const bg = k < BG.length ? BG[k] : C.surface;
+        const dark = bg === C.surface || bg === C.periwinkle;
+        return (
+          <button
+            key={it.id}
+            className="tip-row"
+            disabled={busy !== null}
+            onClick={() => void go(it.id, { situation: it.id }, it.minutes)}
+            style={{ background: bg, color: dark ? C.white : C.bg, border: 0, textAlign: "left", opacity: busy && busy !== it.id ? 0.5 : 1 }}
+          >
+            <span>
+              <span className="name">{it.title}</span>
+              <span className="sub" style={{ display: "block", opacity: 0.8 }}>{busy === it.id ? "Preparando…" : it.who}</span>
+            </span>
+            <span className="mono">{it.minutes} min</span>
+          </button>
+        );
+      })}
+      <form
+        className="card dashed"
+        style={{ gap: 8 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (custom.trim().length >= 8) void go("custom", { custom: custom.trim() }, 15);
+        }}
+      >
+        <span className="mono">O describe la tuya</span>
+        <span className="row">
+          <input
+            value={custom}
+            onChange={(e) => setCustom(e.target.value)}
+            maxLength={300}
+            placeholder="Pedirle a mi jefe un aumento…"
+            aria-label="Describe tu situación"
+            style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, color: C.white, font: "15px var(--body)", outline: "none" }}
+          />
+          {custom.trim().length >= 8 && <Round icon="arrow" size={40} onClick={() => void go("custom", { custom: custom.trim() }, 15)} label="Empezar" />}
+        </span>
+        <span style={{ fontSize: 12 }}>Escríbela en español o inglés. Tu compañero hace el otro papel.</span>
+      </form>
+      <span className="spacer" />
+      <BottomNav />
+    </main>
+  );
+}

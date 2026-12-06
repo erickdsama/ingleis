@@ -44,8 +44,38 @@ export default function Lab() {
     setTrial(t);
   };
 
-  if (error) return <Shell><p className="error">No pude hablar con la API ({error}).</p></Shell>;
+  if (error)
+    return (
+      <Shell>
+        <p className="error">
+          {error === "lab_code_not_configured"
+            ? "Estás entrando por un túnel público y no hay LAB_ACCESS_CODE en el .env. Ponlo y reinicia la API para que nadie más gaste tu crédito."
+            : `No pude hablar con la API (${error}).`}
+        </p>
+      </Shell>
+    );
+  if (!window.isSecureContext)
+    return (
+      <Shell>
+        <h1>Falta HTTPS</h1>
+        <div className="card mustard">
+          <span className="label">{location.origin}</span>
+          <p>El teléfono solo presta el micrófono a páginas con HTTPS. En tu computadora corre:</p>
+          <p><code>docker compose --profile phone up</code></p>
+          <p>y abre aquí la dirección https://….trycloudflare.com que aparece en la terminal.</p>
+        </div>
+      </Shell>
+    );
   if (!info) return <Shell><p className="lead">Cargando…</p></Shell>;
+  if (!info.code_required && /\.(trycloudflare\.com|ngrok-free\.app|ngrok\.io|loca\.lt)$/.test(location.hostname))
+    return (
+      <Shell>
+        <p className="error">
+          Estás entrando por un túnel público y no hay LAB_ACCESS_CODE en el .env. Ponlo y reinicia para que nadie
+          más gaste tu crédito.
+        </p>
+      </Shell>
+    );
 
   if (!trial)
     return (

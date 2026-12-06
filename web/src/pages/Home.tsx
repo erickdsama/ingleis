@@ -69,8 +69,21 @@ function MicGate({ state, onRequest }: { state: string; onRequest: () => void })
         </div>
       ) : state === "unsupported" ? (
         <div className="card mustard">
-          <span className="label">Sin micrófono</span>
-          <p>Este navegador no da acceso al micrófono. Abre la app con HTTPS en Safari o Chrome.</p>
+          <span className="label">{window.isSecureContext ? "Sin micrófono" : "Falta HTTPS"}</span>
+          {window.isSecureContext ? (
+            <p>Este navegador no da acceso al micrófono. Prueba con Safari o Chrome.</p>
+          ) : (
+            <>
+              <p>
+                Estás entrando por <code>{location.origin}</code>. El teléfono solo presta el micrófono a páginas
+                con HTTPS (o a localhost en la misma computadora).
+              </p>
+              <p>
+                En tu computadora corre <code>docker compose --profile phone up</code> y abre en el teléfono la
+                dirección <code>https://….trycloudflare.com</code> que sale en la terminal.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="card aqua">

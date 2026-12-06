@@ -23,5 +23,14 @@ services:
     ports: ["${WEB_PORT:-8088}:80"]
     depends_on: [api]
 
+  # HTTPS for your phone: `docker compose --profile phone up`, then open the
+  # https://….trycloudflare.com address printed in the logs. Phones only give the microphone to
+  # HTTPS pages. Requires LAB_ACCESS_CODE in .env (the API refuses tunnel traffic without it).
+  phone:
+    image: cloudflare/cloudflared:latest
+    profiles: [phone]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://web:80"]
+    depends_on: [web]
+
 volumes:
   data:

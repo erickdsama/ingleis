@@ -25,6 +25,13 @@ export function saveTrial(t: Trial | null) {
   else localStorage.removeItem(KEY);
 }
 
+/** crypto.randomUUID only exists on secure pages (HTTPS or localhost). */
+export function uid(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 export function newTrial(providers: ProviderInfo[], minutes: number): Trial {
   const shuffled = providers.slice();
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -32,7 +39,7 @@ export function newTrial(providers: ProviderInfo[], minutes: number): Trial {
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return {
-    id: crypto.randomUUID(),
+    id: uid(),
     order: shuffled.map((p, i) => ({ label: LABELS[i], provider: p })),
     done: {},
     minutes,

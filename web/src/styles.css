@@ -99,6 +99,8 @@ p { margin: 0; line-height: 1.45; }
   text-transform: uppercase;
   letter-spacing: 0.06em;
   border: 1.5px solid currentColor;
+  background: transparent; /* iOS gives buttons a dark fill in dark mode */
+  color: inherit;
 }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip.on { background: var(--dark-ink); color: var(--ink); border-color: var(--dark-ink); }

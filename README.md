@@ -24,12 +24,17 @@ Ports busy (for example another project on 8000)? Set `WEB_PORT` / `API_PORT` in
 
 With no keys it still runs, with a fake browser voice, so you can try the flow.
 
-To use it from your phone you need HTTPS (browsers only give the microphone to secure pages). The
-quickest way is a tunnel, and then **set `LAB_ACCESS_CODE`** so strangers can't spend your credit:
+### From your phone
+
+Phones only give the microphone to HTTPS pages, so `http://192.168.x.x:8088` won't work. Set
+`LAB_ACCESS_CODE` in `.env` (anyone with the link could otherwise spend your credit), then:
 
 ```bash
-cloudflared tunnel --url http://localhost:8088
+docker compose --profile phone up --build
 ```
+
+Open the `https://….trycloudflare.com` address printed in the logs on your phone, enter the code,
+and add it to the home screen. The address changes every time the tunnel restarts.
 
 ## Develop
 

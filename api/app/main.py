@@ -27,9 +27,19 @@ def store(s: SettingsDep) -> JsonlStore:
     return JsonlStore(s.data_dir)
 
 
-def lab_access(s: SettingsDep, x_lab_code: Annotated[str | None, Header()] = None) -> None:
+PUBLIC_TUNNEL_SUFFIXES = (".trycloudflare.com", ".ngrok-free.app", ".ngrok.io", ".loca.lt")
+
+
+def lab_access(
+    s: SettingsDep,
+    x_lab_code: Annotated[str | None, Header()] = None,
+    host: Annotated[str, Header()] = "",
+) -> None:
     """If LAB_ACCESS_CODE is set (any deployment reachable from the internet), the lab endpoints
-    that spend your API credit require it. Locally it's unset and the lab is open."""
+    that spend your API credit require it. Locally it's unset and the lab is open, but traffic
+    through a public tunnel is refused until a code is set."""
+    if not s.lab_access_code and host.split(":")[0].endswith(PUBLIC_TUNNEL_SUFFIXES):
+        raise HTTPException(403, {"code": "lab_code_not_configured"})
     if s.lab_access_code and not secrets.compare_digest(x_lab_code or "", s.lab_access_code):
         raise HTTPException(401, {"code": "lab_code_required"})
 

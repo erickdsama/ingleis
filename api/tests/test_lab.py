@@ -132,3 +132,13 @@ def test_provider_errors_do_not_leak_bodies(client, monkeypatch):
     r = c.post("/v1/lab/credential", json={"provider": "realtime_mini"})
     assert r.status_code == 503
     assert "sk-test" not in r.text
+
+
+def test_public_tunnel_needs_a_code(client):
+    c, s = client
+    tunnel = {"Host": "abc-def.trycloudflare.com"}
+    r = c.post("/v1/lab/credential", json={"provider": "fake"}, headers=tunnel)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "lab_code_not_configured"
+    s.lab_access_code = "secret"
+    ok = c.post("/v1/lab/credential", json={"provider": "fake"}, headers=tunnel | {"X-Lab-Code": "secret"})
+    assert ok.status_code == 200

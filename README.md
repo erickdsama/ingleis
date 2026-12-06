@@ -17,8 +17,10 @@ structures you now use without thinking.
 ```bash
 cp .env.example .env      # add OPENAI_API_KEY and/or GEMINI_API_KEY (bring your own keys)
 docker compose up --build
-open http://localhost:8080
+open http://localhost:8088
 ```
+
+Ports busy (for example another project on 8000)? Set `WEB_PORT` / `API_PORT` in `.env`.
 
 With no keys it still runs, with a fake browser voice, so you can try the flow.
 
@@ -26,7 +28,7 @@ To use it from your phone you need HTTPS (browsers only give the microphone to s
 quickest way is a tunnel, and then **set `LAB_ACCESS_CODE`** so strangers can't spend your credit:
 
 ```bash
-cloudflared tunnel --url http://localhost:8080
+cloudflared tunnel --url http://localhost:8088
 ```
 
 ## Develop

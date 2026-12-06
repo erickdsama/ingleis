@@ -1,6 +1,6 @@
 import type { Profile, ProviderInfo } from "../api/client";
 import { micConstraints, rms } from "./audio";
-import { createProvider, type VoiceProvider } from "./providers";
+import { createProvider, labSource, type VoiceProvider } from "./providers";
 
 export type Phase = "idle" | "connecting" | "live" | "finishing" | "done" | "error";
 
@@ -120,7 +120,7 @@ export class LabSession {
     this.micAn = this.ctx.createAnalyser();
     this.micAn.fftSize = 1024;
     src.connect(this.micAn);
-    this.provider = createProvider(this.info, this.profile, this.stream, this.ctx, {
+    this.provider = createProvider(this.info, labSource(this.info.id, this.profile), this.stream, this.ctx, {
       transcript: (who, text, append) => this.addLine(who, text, append),
       error: (msg) => console.warn("[ingleis] provider error", msg),
       dropped: () => {

@@ -1,4 +1,19 @@
 import { api, type Credential, type Profile, type ProviderInfo } from "../api/client";
+
+/** Where a provider gets its connection from: the lab endpoints, or a practice session's start. */
+export interface Source {
+  credential(): Promise<Credential>;
+  /** GPT-Live only: send the SDP offer to our API and get the answer. */
+  relay(sdp: string): Promise<string>;
+}
+
+export function labSource(provider: string, profile: Profile): Source {
+  return {
+    credential: () => api<Credential>("/v1/lab/credential", { method: "POST", json: { provider, profile } }),
+    relay: async (sdp) =>
+      (await api<{ sdp: string }>("/v1/lab/gpt-live", { method: "POST", json: { sdp, profile } })).sdp,
+  };
+}
 import { b64FromBytes, bytesFromB64, rms } from "./audio";
 
 /** What a provider reports back to the session. Speaking detection itself is done by the
@@ -16,24 +31,28 @@ export interface VoiceProvider {
   close(): Promise<Record<string, unknown> | null>;
   /** Loudness of the tutor's audio, 0..1. */
   outputLevel(): number;
+  /** "Hold to keep thinking": while on, the tutor must not take the turn. */
+  hold(on: boolean): void;
+  /** Silent instruction for the tutor (for example "one minute left, wrap up"). */
+  notify(text: string): void;
 }
 
 export function createProvider(
-  info: ProviderInfo,
-  profile: Profile,
+  info: Pick<ProviderInfo, "transport">,
+  source: Source,
   mic: MediaStream,
   ctx: AudioContext,
   hooks: Hooks,
 ): VoiceProvider {
   switch (info.transport) {
     case "webrtc-relay":
-      return new GptLive(profile, mic, ctx, hooks);
+      return new GptLive(source, mic, ctx, hooks);
     case "webrtc-token":
-      return new RealtimeMini(profile, mic, ctx, hooks);
+      return new RealtimeMini(source, mic, ctx, hooks);
     case "websocket-token":
-      return new GeminiLive(profile, mic, ctx, hooks);
+      return new GeminiLive(source, mic, ctx, hooks);
     default:
-      return new BrowserVoice(profile, hooks);
+      return new BrowserVoice(source, hooks);
   }
 }
 
@@ -46,11 +65,14 @@ abstract class OpenAIWebRTC implements VoiceProvider {
   private buf = new Float32Array(512);
 
   constructor(
-    protected profile: Profile,
+    protected source: Source,
     protected mic: MediaStream,
     protected ctx: AudioContext,
     protected hooks: Hooks,
   ) {}
+
+  abstract hold(on: boolean): void;
+  abstract notify(text: string): void;
 
   protected abstract exchange(offer: string): Promise<string>;
   protected abstract onEvent(ev: Record<string, any>): void;
@@ -145,11 +167,16 @@ class GptLive extends OpenAIWebRTC {
   }
 
   protected async exchange(offer: string) {
-    const r = await api<{ session_id: string; sdp: string }>("/v1/lab/gpt-live", {
-      method: "POST",
-      json: { sdp: offer, profile: this.profile },
-    });
-    return r.sdp;
+    return this.source.relay(offer);
+  }
+
+  hold(on: boolean) {
+    // Muted input: GPT-Live hears nothing to answer, so it keeps waiting.
+    this.send({ type: on ? "session.input_audio.mute" : "session.input_audio.unmute" });
+  }
+
+  notify(text: string) {
+    this.send({ type: "session.instructions.append", delegation_id: null, content: text });
   }
 
   protected onEvent(ev: Record<string, any>) {
@@ -194,10 +221,7 @@ class RealtimeMini extends OpenAIWebRTC {
   private usage = { input_tokens: 0, output_tokens: 0, input_audio_tokens: 0, output_audio_tokens: 0, cached_tokens: 0 };
 
   async connect() {
-    this.cred = await api<Credential>("/v1/lab/credential", {
-      method: "POST",
-      json: { provider: "realtime_mini", profile: this.profile },
-    });
+    this.cred = await this.source.credential();
     await this.open(false);
     this.send({ type: "response.create" }); // the tutor opens
   }
@@ -210,6 +234,25 @@ class RealtimeMini extends OpenAIWebRTC {
     });
     if (!r.ok) throw new Error(`realtime ${r.status}`);
     return r.text();
+  }
+
+  hold(on: boolean) {
+    // Keep detecting speech, but don't answer automatically while held.
+    this.send({
+      type: "session.update",
+      session: {
+        type: "realtime",
+        audio: { input: { turn_detection: { type: "semantic_vad", eagerness: "low", create_response: !on, interrupt_response: true } } },
+      },
+    });
+    if (!on) this.send({ type: "response.create" });
+  }
+
+  notify(text: string) {
+    this.send({
+      type: "conversation.item.create",
+      item: { type: "message", role: "system", content: [{ type: "input_text", text }] },
+    });
   }
 
   protected onEvent(ev: Record<string, any>) {
@@ -270,7 +313,7 @@ class GeminiLive implements VoiceProvider {
   private closing = false;
 
   constructor(
-    private profile: Profile,
+    private source: Source,
     private mic: MediaStream,
     private ctx: AudioContext,
     private hooks: Hooks,
@@ -283,10 +326,7 @@ class GeminiLive implements VoiceProvider {
   }
 
   async connect() {
-    const cred = await api<Credential>("/v1/lab/credential", {
-      method: "POST",
-      json: { provider: "gemini_live", profile: this.profile },
-    });
+    const cred = await this.source.credential();
     const ws = new WebSocket(`${cred.connect_url}?access_token=${encodeURIComponent(cred.token)}`);
     this.ws = ws;
     await new Promise<void>((resolve, reject) => {
@@ -320,6 +360,18 @@ class GeminiLive implements VoiceProvider {
     });
   }
 
+  private held = false;
+
+  hold(on: boolean) {
+    // Gemini's automatic turn detection can't be paused; while held we stop sending audio,
+    // so there is no speech end for it to answer.
+    this.held = on;
+  }
+
+  notify(text: string) {
+    this.wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: `(${text})` }] }], turnComplete: false } });
+  }
+
   private wsSend(msg: unknown) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
@@ -337,6 +389,7 @@ class GeminiLive implements VoiceProvider {
 
   /** Batches ~100 ms of audio, resamples to 16 kHz and sends it as little-endian PCM16. */
   private onMicFrame(frame: Float32Array) {
+    if (this.held) return;
     this.pending.push(frame);
     this.pendingLen += frame.length;
     if (this.pendingLen < this.ctx.sampleRate / 10) return;
@@ -427,17 +480,24 @@ class BrowserVoice implements VoiceProvider {
   private speaking = false;
   private script: string[] = [];
 
+  private held = false;
+
   constructor(
-    private profile: Profile,
+    private source: Source,
     private hooks: Hooks,
   ) {}
 
+  hold(on: boolean) {
+    this.held = on;
+  }
+
+  notify() {
+    /* the scripted voice doesn't read instructions */
+  }
+
   async connect() {
     if (!("speechSynthesis" in window)) throw new Error("no speech synthesis");
-    const cred = await api<Credential>("/v1/lab/credential", {
-      method: "POST",
-      json: { provider: "fake", profile: this.profile },
-    });
+    const cred = await this.source.credential();
     this.script = cred.extra.script ?? [];
     void this.run();
   }
@@ -468,7 +528,7 @@ class BrowserVoice implements VoiceProvider {
       const started = performance.now();
       while (!this.closed) {
         await new Promise((r) => setTimeout(r, 200));
-        if (this.hooks.userSpeaking()) {
+        if (this.hooks.userSpeaking() || this.held) {
           heard = true;
           quietSince = performance.now();
         } else if (heard && performance.now() - quietSince > 1_500) break;

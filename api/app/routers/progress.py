@@ -103,11 +103,12 @@ def get_evaluation(session_id: uuid.UUID, user: CurrentUser, db: DB):
     )
 
 
-@router.post("/sessions/{session_id}/evaluation/retry", response_model=EvaluationOut)
-def retry_evaluation(session_id: uuid.UUID, user: CurrentUser, db: DB):
+@router.post("/sessions/{session_id}/evaluate", response_model=EvaluationOut)
+def evaluate_session(session_id: uuid.UUID, user: CurrentUser, db: DB):
+    """Retry after a failure, or evaluate a session finished before the evaluator existed."""
     s = get_owned(db, PracticeSession, session_id, user, "Session")
-    if s.status != "failed":
-        raise api_error(409, "not_failed", "Only a failed evaluation can be retried")
+    if s.status not in ("finished", "failed"):
+        raise api_error(409, "not_evaluable", f"Session is {s.status}")
     start_evaluation(db, s)
     db.commit()
     return get_evaluation(session_id, user, db)

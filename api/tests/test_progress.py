@@ -110,12 +110,24 @@ def test_planner_drills_weakest_skill_then_alternates(api, auth):
     assert api.get("/v1/today", headers=auth).json()["mode"] == "situation"
 
 
+def test_old_finished_session_can_be_evaluated(api, auth):
+    onboarded(api, auth)
+    sid = finished_session(api, auth)
+    with SessionLocal() as db:
+        s = db.get(PracticeSession, uuid.UUID(sid))
+        s.status = "finished"
+        db.delete(db.get(Evaluation, s.id))
+        db.commit()
+    assert api.get(f"/v1/sessions/{sid}/evaluation", headers=auth).status_code == 404
+    assert api.post(f"/v1/sessions/{sid}/evaluate", headers=auth).json()["status"] == "queued"
+
+
 def test_retry_only_after_failure(api, auth):
     from app import queue
 
     onboarded(api, auth)
     sid = finished_session(api, auth)
-    assert api.post(f"/v1/sessions/{sid}/evaluation/retry", headers=auth).status_code == 409
+    assert api.post(f"/v1/sessions/{sid}/evaluate", headers=auth).status_code == 409
     with SessionLocal() as db:
         s = db.get(PracticeSession, uuid.UUID(sid))
         s.status = "failed"
@@ -123,7 +135,7 @@ def test_retry_only_after_failure(api, auth):
         db.commit()
     assert api.get(f"/v1/sessions/{sid}/evaluation", headers=auth).json()["error"] == "evaluation_failed"
     before = len(queue.memory_jobs)
-    r = api.post(f"/v1/sessions/{sid}/evaluation/retry", headers=auth).json()
+    r = api.post(f"/v1/sessions/{sid}/evaluate", headers=auth).json()
     assert r["status"] == "queued" and r["session_status"] == "evaluating"
     assert len(queue.memory_jobs) == before + 1
 

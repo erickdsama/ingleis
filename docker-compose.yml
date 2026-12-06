@@ -1,4 +1,5 @@
-# Ingleis: web (nginx + PWA), API (FastAPI) and Postgres.
+# Ingleis: web (nginx + PWA), API (FastAPI), Postgres, the evaluation worker (Go + River) and the
+# audio service (Rust + whisper.cpp).
 #
 #   cp .env.example .env   # add your keys
 #   docker compose up --build
@@ -7,7 +8,7 @@
 # Host ports are configurable in .env (WEB_PORT, API_PORT) so this can run next to other
 # projects. The web container already proxies /v1 to the API, so the API port is optional.
 #
-# The Go worker and the Rust audio service join with session evaluation.
+# The audio service downloads its Whisper model (~470 MB) into ./audio/models on first start.
 # For frontend work with hot reload: `npm run dev` in web/ (http://localhost:5173).
 services:
   db:
@@ -37,6 +38,42 @@ services:
     volumes: [data:/data]
     depends_on:
       db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  # River's job tables, created before the API can enqueue anything.
+  migrate:
+    build: ./worker
+    command: ["migrate"]
+    environment:
+      DATABASE_URL: postgres://ingleis:ingleis@db:5432/ingleis
+    depends_on:
+      db: {condition: service_healthy}
+
+  # Evaluates finished sessions: audio -> transcript -> Claude -> corrections, skills, review cards.
+  # Without ANTHROPIC_API_KEY it runs a fake evaluator (placeholder corrections).
+  worker:
+    build: ./worker
+    env_file: [{path: .env, required: false}]
+    environment:
+      DATABASE_URL: postgres://ingleis:ingleis@db:5432/ingleis
+      AUDIO_URL: http://audio:8090
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      api: {condition: service_started}
+      audio: {condition: service_started}
+    restart: unless-stopped
+
+  # Transcribes the learner's own recording with word timings (whisper.cpp, runs on your CPU).
+  audio:
+    build: ./audio
+    environment:
+      STORAGE_DIR: /data/audio
+      WHISPER_MODEL: /models/ggml-${WHISPER_SIZE:-small}.bin
+      WHISPER_DOWNLOAD: ${WHISPER_SIZE:-small}
+    volumes:
+      - data:/data:ro
+      - ./audio/models:/models
+    restart: unless-stopped
 
   web:
     build: ./web

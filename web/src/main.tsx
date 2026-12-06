@@ -1,20 +1,57 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import "./styles.css";
+import { api, type UserProfile } from "./api/client";
+import { auth } from "./lib/auth";
+import History from "./pages/History";
 import Home from "./pages/Home";
 import Lab from "./pages/Lab";
+import LabHome from "./pages/LabHome";
+import Login from "./pages/Login";
 import MicTest from "./pages/MicTest";
+import Onboarding from "./pages/Onboarding";
+import Profile from "./pages/Profile";
 import Results from "./pages/Results";
+
+/** Signed-in area: loads the profile once and sends unfinished onboarding to its flow. */
+function App() {
+  const loc = useLocation();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!auth.token()) return;
+    api<UserProfile>("/v1/profile").then(setProfile).catch(() => setFailed(true));
+  }, []);
+
+  if (!auth.token()) return <Navigate to="/login" replace />;
+  if (failed) return <main className="screen"><p className="error">No pude hablar con el servidor. Recarga en un momento.</p></main>;
+  if (!profile) return <main className="screen" />;
+  if (!profile.onboarded && loc.pathname !== "/onboarding") return <Navigate to="/onboarding" replace />;
+
+  return (
+    <Routes>
+      <Route path="/" element={<Home profile={profile} />} />
+      <Route path="/onboarding" element={<Onboarding profile={profile} onDone={setProfile} />} />
+      <Route path="/perfil" element={<Profile profile={profile} onChange={setProfile} />} />
+      <Route path="/historial" element={<History />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        {/* Phase 0 lab: no account needed, guarded by LAB_ACCESS_CODE when exposed. */}
+        <Route path="/fase0" element={<LabHome />} />
         <Route path="/lab" element={<Lab />} />
         <Route path="/mic" element={<MicTest />} />
         <Route path="/results" element={<Results />} />
+        <Route path="/*" element={<App />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

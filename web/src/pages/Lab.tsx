@@ -164,7 +164,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="screen">
       <div className="topbar">
-        <Link to="/" className="back">← Inicio</Link>
+        <Link to="/fase0" className="back">← Laboratorio</Link>
         <span className="label">Prueba a ciegas</span>
       </div>
       {children}

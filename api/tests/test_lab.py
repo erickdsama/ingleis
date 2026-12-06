@@ -74,7 +74,7 @@ def test_access_code_guards_spending_endpoints(client):
 
 
 def test_profile_shapes_the_prompt():
-    from app.main import Profile, instructions_for
+    from app.routers.lab import Profile, instructions_for
 
     text = instructions_for(Profile(role="a nurse", goal="talk to patients", level="A2", opener="their shift"))
     assert "a nurse" in text and "talk to patients" in text and "their shift" in text

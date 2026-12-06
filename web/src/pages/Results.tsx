@@ -48,7 +48,7 @@ export default function Results() {
   return (
     <main className="screen">
       <div className="topbar">
-        <Link to="/" className="back">← Inicio</Link>
+        <Link to="/fase0" className="back">← Laboratorio</Link>
         <span className="label">Resultados</span>
       </div>
       <h1>Quién ganó</h1>

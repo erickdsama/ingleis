@@ -39,3 +39,29 @@ def test_setup_shows_keys_without_values(api, auth, monkeypatch):
     assert keys["anthropic"] is True
     assert "sk-ant-secret" not in r.text
     assert r.json()["voice"]["id"]
+
+
+def test_review_replays_own_audio(api, auth, monkeypatch, tmp_path):
+    from tests.test_progress import worker_done
+    from tests.test_sessions import C
+
+    onboarded(api, auth)
+    monkeypatch.setattr(get_settings(), "audio_dir", str(tmp_path))
+    sid = api.post("/v1/sessions", json={"mode": "free"}, headers=auth).json()["id"]
+    api.post(f"/v1/sessions/{sid}/start", json=C, headers=auth)
+    api.post(f"/v1/sessions/{sid}/connected", json=C, headers=auth)
+    for seg, seq, start in [(1, 0, 0), (1, 1, 0), (2, 0, 30_000)]:
+        r = api.put(f"/v1/sessions/{sid}/audio?segment={seg}&seq={seq}&segment_start_ms={start}", content=b"x", headers=auth | {"Content-Type": "audio/webm"})
+        assert r.status_code == 204
+    api.post(f"/v1/sessions/{sid}/finish", json=C | {"user_speech_ms": 200_000, "tutor_speech_ms": 100_000}, headers=auth)
+    worker_done(sid, corrections=[("past_simple", "Yesterday I go.", "Yesterday I went.")])
+    item = api.get("/v1/review", headers=auth).json()["items"][0]
+    assert item["has_audio"] is True
+
+    calls = []
+    monkeypatch.setattr(progress, "fetch_clip", lambda files, off, dur: calls.append((files, off, dur)) or b"RIFFwav")
+    r = api.get(f"/v1/review/{item['id']}/audio", headers=auth)
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav" and r.content == b"RIFFwav"
+    files, off, _ = calls[0]
+    # t_ms 2000 falls in segment 1 (both chunks, in order), starting a bit before the moment.
+    assert [f.split("/")[-1] for f in files] == ["001-00000.webm", "001-00001.webm"] and off == 800

@@ -233,3 +233,12 @@ export type NewsItem = {
   source: string;
   published_at: string;
 };
+
+export type Usage = {
+  month_usd: number;
+  voice_usd: number;
+  evaluation_usd: number;
+  budget_usd: number;
+  cheap: boolean;
+  cheap_from_usd: number;
+};

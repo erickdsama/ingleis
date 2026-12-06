@@ -168,7 +168,7 @@ func TestEvaluateEndToEnd(t *testing.T) {
 	}
 
 	w := &EvaluateWorker{Pool: pool, Audio: audio.New(audioSrv.URL), LLM: llm.Fake{}, Model: "fake"}
-	if err := w.evaluate(ctx, sid, 1); err != nil {
+	if err := w.evaluate(ctx, sid, 1, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,7 +208,7 @@ func TestEvaluateEndToEnd(t *testing.T) {
 	}
 
 	// A stale job (already evaluated) does nothing.
-	if err := w.evaluate(ctx, sid, 2); err != nil {
+	if err := w.evaluate(ctx, sid, 2, ""); err != nil {
 		t.Fatal(err)
 	}
 }

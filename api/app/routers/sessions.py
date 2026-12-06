@@ -11,7 +11,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from .. import catalog, queue, voice
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
-from ..models import AudioChunk, Evaluation, PracticeSession, Profile, SessionEvent
+from ..budget import month_spend
+from ..models import AudioChunk, Evaluation, PracticeSession, Profile, SessionEvent, UsageRecord
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
 from ..scenarios import plan_for
 from .news import news_plan
@@ -122,7 +123,7 @@ def start_session(session_id: uuid.UUID, body: StartIn, user: CurrentUser, db: D
         minutes=max(1, round(remaining / 60_000)),
         previous_turns=previous,
     )
-    provider = voice.choose(settings)
+    provider = voice.choose(settings, cheap=month_spend(db, user.id, settings).cheap)
     cred = voice.mint(settings, provider, instructions=instructions, relay_url=f"/v1/sessions/{s.id}/gpt-live")
     s.provider, s.model, s.voice = provider.id, provider.model, provider.voice
     s.prompt_version = SESSION_PROMPT_VERSION
@@ -293,7 +294,8 @@ def start_evaluation(db, s: PracticeSession) -> None:
     else:
         ev.status, ev.error = "queued", None
     db.flush()
-    queue.enqueue(db, queue.EvaluateSessionArgs(session_id=str(s.id)))
+    cheap = month_spend(db, s.user_id, get_settings()).cheap
+    queue.enqueue(db, queue.EvaluateSessionArgs(session_id=str(s.id), cheap=cheap))
 
 
 @router.post("/sessions/{session_id}/finish", response_model=SessionOut)
@@ -311,6 +313,8 @@ def finish_session(session_id: uuid.UUID, body: FinishIn, user: CurrentUser, db:
     s.tutor_speech_ms += body.tutor_speech_ms
     s.active_client_id = None
     s.instructions = None
+    if s.active_ms > 0 and s.provider:
+        db.add(UsageRecord(user_id=s.user_id, session_id=s.id, provider=s.provider, kind="voice_minutes", quantity=s.active_ms / 60_000))
     start_evaluation(db, s)
     db.commit()
     return s

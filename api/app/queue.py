@@ -17,10 +17,11 @@ from .config import get_settings
 @dataclass
 class EvaluateSessionArgs:
     session_id: str
+    cheap: bool = False
     kind: str = "evaluate_session"
 
     def to_json(self) -> str:
-        return json.dumps({"session_id": self.session_id})
+        return json.dumps({"session_id": self.session_id, **({"cheap": True} if self.cheap else {})})
 
 
 # With QUEUE_BACKEND=memory (tests), jobs land here instead of River's tables.

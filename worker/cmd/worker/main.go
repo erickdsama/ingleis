@@ -63,7 +63,7 @@ func main() {
 	}
 
 	workers := river.NewWorkers()
-	river.AddWorker(workers, &jobs.EvaluateWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090")), LLM: client, Model: model})
+	river.AddWorker(workers, &jobs.EvaluateWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090")), LLM: client, Model: model, CheapModel: env("EVAL_MODEL_CHEAP", "claude-sonnet-5-5")})
 
 	rc, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		// Whisper is CPU-heavy: one evaluation at a time by default.

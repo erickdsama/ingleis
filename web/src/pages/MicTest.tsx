@@ -62,7 +62,7 @@ export default function MicTest() {
         <Link to="/" className="back">← Inicio</Link>
         <span className="label">{isStandalone() ? "App instalada" : "Navegador"}</span>
       </div>
-      <h1>Micrófono con la pantalla bloqueada</h1>
+      <h1>¿Te oye con la pantalla bloqueada?</h1>
       {!isStandalone() && (
         <div className="card mustard">
           <span className="label">Primero instálala</span>

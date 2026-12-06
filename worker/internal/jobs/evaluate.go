@@ -38,6 +38,8 @@ type EvaluateWorker struct {
 	LLM   llm.Client
 	// Model name recorded with the evaluation (the client may serve a fallback; usage has the real one).
 	Model string
+	// CheapModel is used for jobs flagged cheap (monthly budget reached). Empty: always Model.
+	CheapModel string
 }
 
 // River's default job timeout is 1 minute; Whisper on a long session plus one Claude call takes
@@ -103,7 +105,11 @@ type Content struct {
 }
 
 func (w *EvaluateWorker) Work(ctx context.Context, job *river.Job[EvaluateSessionArgs]) error {
-	err := w.evaluate(ctx, job.Args.SessionID, job.Attempt)
+	model := w.Model
+	if job.Args.Cheap && w.CheapModel != "" {
+		model = w.CheapModel
+	}
+	err := w.evaluate(ctx, job.Args.SessionID, job.Attempt, model)
 	if err != nil && job.Attempt >= job.MaxAttempts {
 		// Last attempt: show the failure (the learner can retry; the audio is kept).
 		if ferr := w.markFailed(ctx, job.Args.SessionID, err); ferr != nil {
@@ -113,7 +119,7 @@ func (w *EvaluateWorker) Work(ctx context.Context, job *river.Job[EvaluateSessio
 	return err
 }
 
-func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt int) error {
+func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt int, model string) error {
 	s, err := w.loadSession(ctx, sessionID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // deleted meanwhile
@@ -164,6 +170,7 @@ func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt
 		System: systemPrompt,
 		User:   BuildUserPrompt(s, tr.Turns, res.Metrics, skillKeys),
 		Schema: ContentSchema(skillKeys),
+		Model:  model,
 	})
 	if resp != nil {
 		// Tokens are spent even when the reply is unusable; record them either way.
@@ -656,10 +663,15 @@ func usage(ctx context.Context, tx pgx.Tx, userID, sessionID, provider, kind str
 
 func (w *EvaluateWorker) recordLLMUsage(ctx context.Context, s *sessionCtx, u llm.Usage) error {
 	return pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
-		if err := usage(ctx, tx, s.UserID, s.ID, u.Provider, "llm_input_tokens", float64(u.InputTokens)); err != nil {
+		// For LLM rows the provider column holds the model id: the API prices spend by model.
+		name := u.Model
+		if name == "" {
+			name = u.Provider
+		}
+		if err := usage(ctx, tx, s.UserID, s.ID, name, "llm_input_tokens", float64(u.InputTokens)); err != nil {
 			return err
 		}
-		return usage(ctx, tx, s.UserID, s.ID, u.Provider, "llm_output_tokens", float64(u.OutputTokens))
+		return usage(ctx, tx, s.UserID, s.ID, name, "llm_output_tokens", float64(u.OutputTokens))
 	})
 }
 

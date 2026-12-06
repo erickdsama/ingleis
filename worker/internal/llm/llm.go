@@ -12,6 +12,8 @@ type Request struct {
 	System string
 	User   string
 	Schema map[string]any
+	// Model overrides the client's default model for this call (cheap mode). Empty: the default.
+	Model string
 }
 
 type Usage struct {

@@ -9,6 +9,8 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from ..budget import CHEAP_FROM, month_spend
+from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
 from ..models import Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
 from ..session_state import now
@@ -282,4 +284,27 @@ def progress(user: CurrentUser, db: DB, limit: int = Query(30, ge=1, le=100)):
         speaking_minutes_total=round(sum(s.user_speech_ms for s in all_s) / 60_000, 1),
         level=next((p.level for p in reversed(points) if p.level), None),
         points=points,
+    )
+
+
+class UsageOut(BaseModel):
+    month_usd: float
+    voice_usd: float
+    evaluation_usd: float
+    budget_usd: float
+    cheap: bool
+    cheap_from_usd: float
+
+
+@router.get("/usage", response_model=UsageOut)
+def usage(user: CurrentUser, db: DB):
+    """Estimated spend this calendar month and whether cheap mode is on."""
+    sp = month_spend(db, user.id, get_settings())
+    return UsageOut(
+        month_usd=round(sp.total, 2),
+        voice_usd=round(sp.voice, 2),
+        evaluation_usd=round(sp.evaluation, 2),
+        budget_usd=sp.budget,
+        cheap=sp.cheap,
+        cheap_from_usd=round(sp.budget * CHEAP_FROM, 2),
     )

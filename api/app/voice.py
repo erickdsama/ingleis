@@ -65,10 +65,10 @@ def available(s: Settings) -> list[ProviderInfo]:
     if s.openai_api_key:
         out.append(ProviderInfo("gpt_live", "GPT-Live", s.openai_live_model, s.openai_live_voice, "webrtc-relay", 0.05))
         out.append(
-            ProviderInfo("realtime_mini", "Realtime mini", s.openai_realtime_model, s.openai_realtime_voice, "webrtc-token", 0.03)
+            ProviderInfo("realtime_mini", "Realtime mini", s.openai_realtime_model, s.openai_realtime_voice, "webrtc-token", 0.025)
         )
     if s.gemini_api_key:
-        out.append(ProviderInfo("gemini_live", "Gemini Live", s.gemini_live_model, s.gemini_live_voice, "websocket-token", 0.025))
+        out.append(ProviderInfo("gemini_live", "Gemini Live", s.gemini_live_model, s.gemini_live_voice, "websocket-token", 0.045))
     if not out:
         out.append(ProviderInfo("fake", "Fake (browser voice)", "fake", "browser", "browser", 0.0))
     return out

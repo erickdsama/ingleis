@@ -28,8 +28,8 @@ LLM_PRICES: dict[str, tuple[float, float]] = {
 }
 LLM_DEFAULT = LLM_PRICES["claude-opus-5-5"]  # unknown Claude model: assume the dearest we use
 
-# USD per active minute; mirrors voice.available().
-VOICE_PRICES: dict[str, float] = {"gpt_live": 0.05, "realtime_mini": 0.03, "gemini_live": 0.025, "fake": 0.0}
+# USD per active minute, measured in the lab (Dec 2026, 8-min sessions); mirrors voice.available().
+VOICE_PRICES: dict[str, float] = {"gpt_live": 0.05, "realtime_mini": 0.025, "gemini_live": 0.045, "fake": 0.0}
 
 
 def month_start(now: datetime | None = None) -> datetime:

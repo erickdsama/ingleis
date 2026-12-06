@@ -19,7 +19,7 @@ def test_prices():
 def test_cheap_voice_is_the_cheapest_configured():
     s = Settings(openai_api_key="k", gemini_api_key="g", voice_provider="auto")
     assert voice.choose(s).id == "gpt_live"
-    assert voice.choose(s, cheap=True).id == "gemini_live"
+    assert voice.choose(s, cheap=True).id == "realtime_mini"
 
 
 def _add_usage(user_id, provider, kind, qty):

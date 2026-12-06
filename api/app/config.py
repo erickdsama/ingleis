@@ -24,6 +24,9 @@ class Settings(BaseSettings):
 
     # auto | gpt_live | realtime_mini | gemini_live | fake. "auto" uses the first provider with a key.
     voice_provider: str = "auto"
+    # Monthly spend per learner (USD, estimated from list prices). From 80% on, sessions use the
+    # cheapest voice and the cheaper evaluation model. 0 turns the cap off.
+    monthly_budget_usd: float = 50.0
     # Sessions without a heartbeat for this long count as abandoned and can be taken over.
     heartbeat_timeout_seconds: int = 60
     # Where session audio lives (one folder per user and session).

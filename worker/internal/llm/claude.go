@@ -29,8 +29,12 @@ func NewClaude(apiKey, model string) *Claude {
 func (c *Claude) Name() string { return "anthropic" }
 
 func (c *Claude) Complete(ctx context.Context, req Request) (*Response, error) {
+	model := c.model
+	if req.Model != "" {
+		model = req.Model
+	}
 	resp, err := c.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(c.model),
+		Model:     anthropic.Model(model),
 		MaxTokens: 16000,
 		Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),

@@ -4,6 +4,8 @@ package jobs
 
 type EvaluateSessionArgs struct {
 	SessionID string `json:"session_id"`
+	// Cheap is set by the API when the learner's monthly budget is spent: evaluate with CheapModel.
+	Cheap bool `json:"cheap,omitempty"`
 }
 
 func (EvaluateSessionArgs) Kind() string { return "evaluate_session" }

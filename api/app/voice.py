@@ -185,10 +185,13 @@ def fake_credential() -> Credential:
     return Credential(provider="fake", transport="browser", model="fake", voice="browser", extra={"script": FAKE_SCRIPT})
 
 
-def choose(s: Settings) -> ProviderInfo:
+def choose(s: Settings, *, cheap: bool = False) -> ProviderInfo:
     """VOICE_PROVIDER=auto picks the first configured provider (GPT-Live, then Realtime mini, then
-    Gemini Live); a named provider is used if its key is set. With no keys: the fake browser voice."""
+    Gemini Live); a named provider is used if its key is set. With no keys: the fake browser voice.
+    cheap (monthly budget nearly spent) picks the cheapest configured provider instead."""
     options = available(s)
+    if cheap:
+        return min(options, key=lambda p: p.price_per_min_usd)
     if s.voice_provider != "auto":
         for p in options:
             if p.id == s.voice_provider:

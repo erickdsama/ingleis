@@ -20,6 +20,9 @@ export default function Review() {
   const [say, setSay] = useState<"idle" | "recording" | "checking" | "error">("idle");
   const [result, setResult] = useState<SayResult | null>(null);
   const clip = useRef<Clip | null>(null);
+  // The list of what's due comes first; the pile starts when you tap "Empezar".
+  const [started, setStarted] = useState(false);
+  const [flagging, setFlagging] = useState(false);
 
   useEffect(() => () => clip.current?.cancel(), []);
 
@@ -97,6 +100,36 @@ export default function Review() {
             <Mascot color={C.periwinkle} size={110} rotate={-6} mood="smile" />
           </span>
         </div>
+        <BottomNav />
+      </main>
+    );
+
+  if (!started && done === 0)
+    return (
+      <main className="screen">
+        <TopTitle title="Para hoy" />
+        <div className="card coral" style={{ borderRadius: 30, padding: 20, flexDirection: "row", alignItems: "flex-end", minHeight: 120 }}>
+          <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span className="big-num">{queue.length}</span>
+            <span className="h-sm">{queue.length === 1 ? "arreglo" : "arreglos"} · unos {Math.max(1, Math.round(queue.length * 0.6))} min</span>
+          </span>
+          <Mascot color={C.mustard} size={78} rotate={-6} mood="smile" />
+        </div>
+        <p className="lead">Cada arreglo vuelve a salir después de 1, 3, 7, 16 y 35 días mientras te salga bien.</p>
+        <div className="due-list" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {queue.slice(0, 5).map((q, k) => (
+            <div key={q.id} className="tip-row" style={{ background: k < 3 ? [C.aqua, C.mustard, C.periwinkle][k] : C.surface, color: k === 2 || k >= 3 ? C.white : C.bg }}>
+              <span style={{ minWidth: 0 }}>
+                <span className="name clamp1" style={{ fontSize: 19, display: "block" }}>{q.better}</span>
+                <span className="mono" style={{ fontSize: 10.5, opacity: 0.75 }}>{q.skill_name ?? q.category}</span>
+              </span>
+              <span className="mono" style={{ flex: "none", fontSize: 11 }}>{q.step === 0 ? "Nuevo" : `Día ${[1, 3, 7, 16, 35][Math.min(q.step, 5) - 1]}`}</span>
+            </div>
+          ))}
+          {queue.length > 5 && <span className="section-label">y {queue.length - 5} más</span>}
+        </div>
+        <span className="spacer" />
+        <Cta onClick={() => setStarted(true)}>Empezar repaso</Cta>
         <BottomNav />
       </main>
     );
@@ -189,11 +222,58 @@ export default function Review() {
         className="mono muted"
         disabled={busy}
         style={{ background: "none", border: 0, textTransform: "none", fontSize: 13, padding: 6 }}
-        onClick={() => void answer("/flag", { reason: "not_an_error" })}
+        onClick={() => setFlagging(true)}
       >
         ⚑ ¿Esto no era un error? Quítalo
       </button>
       <BottomNav />
+      {flagging && (
+        <FlagSheet
+          onClose={() => setFlagging(false)}
+          onPick={(reason) => {
+            setFlagging(false);
+            void answer("/flag", { reason });
+          }}
+        />
+      )}
     </main>
+  );
+}
+
+const FLAG_REASONS = [
+  { id: "not_an_error", label: "Lo que dije ya estaba bien" },
+  { id: "unnatural", label: "La versión nueva suena rara" },
+  { id: "misheard", label: "Me escuchó mal" },
+];
+
+/** "Marcar": why a fix is wrong. Flagged fixes leave the deck and stop counting against you. */
+function FlagSheet({ onPick, onClose }: { onPick: (reason: string) => void; onClose: () => void }) {
+  const [pick, setPick] = useState<string | null>(null);
+  const [other, setOther] = useState("");
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-label="¿Qué está mal con este arreglo?" onClick={(e) => e.stopPropagation()}>
+        <span className="sheet-handle" />
+        <span className="h-md">¿Qué está mal con este arreglo?</span>
+        <p className="lead">Los arreglos marcados salen del repaso y ya no cuentan en tu contra.</p>
+        {FLAG_REASONS.map((r) => (
+          <button key={r.id} className={`sheet-option${pick === r.id ? " on" : ""}`} onClick={() => setPick(r.id)}>
+            {r.label}
+            {pick === r.id && <Icon name="check" size={16} stroke={2.6} />}
+          </button>
+        ))}
+        <input
+          className={`sheet-option${pick === "other" ? " on" : ""}`}
+          placeholder="Otra cosa…"
+          value={other}
+          maxLength={150}
+          onFocus={() => setPick("other")}
+          onChange={(e) => setOther(e.target.value)}
+        />
+        <Cta icon={null} disabled={!pick || (pick === "other" && !other.trim())} onClick={() => pick && onPick(pick === "other" ? `other: ${other.trim()}` : pick)}>
+          Marcarlo
+        </Cta>
+      </div>
+    </div>
   );
 }

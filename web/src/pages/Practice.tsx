@@ -128,9 +128,13 @@ export default function Practice() {
                       {d.soon ? (
                         <span className="mono" style={{ opacity: 0.7 }}>Muy pronto</span>
                       ) : (
-                        <Cta tone={d.bg === C.bg ? "white" : "dark"} icon="mic" disabled={busy} onClick={() => void go(d.mode)}>
-                          {busy ? "Preparando…" : `Empezar · ${minutes} min`}
-                        </Cta>
+                        d.mode === "situation" ? (
+                          <Cta tone="white" icon="arrow" to="/practicar/situaciones">Elegir situación</Cta>
+                        ) : (
+                          <Cta tone={d.bg === C.bg ? "white" : "dark"} icon="mic" disabled={busy} onClick={() => void go(d.mode)}>
+                            {busy ? "Preparando…" : `Empezar · ${minutes} min`}
+                          </Cta>
+                        )
                       )}
                     </span>
                     <Mascot color={d.mascot.color} size={64} rotate={-6} mood={d.mascot.mood} />

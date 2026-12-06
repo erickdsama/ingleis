@@ -186,7 +186,7 @@ function Live({ session }: { session: PracticeSession }) {
       <div className="row" style={{ alignItems: "flex-start" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="mono muted">{MODE_LABEL[session.mode] ?? session.mode} · quedan {fmt(s.remainingMs)}</span>
-          <span className="h-md">{title}</span>
+          <span className="h-md clamp2">{title}</span>
         </span>
         <Tag dot={connecting ? C.mustard : dropped ? C.coral : live ? C.coral : C.muted}>
           {connecting ? "Conectando" : dropped ? "Sin conexión" : live ? "En vivo" : "…"}
@@ -245,6 +245,9 @@ function Live({ session }: { session: PracticeSession }) {
         </>
       ) : (
         <>
+          {session.mode === "story" ? (
+            <Rounds elapsedMs={session.planned_minutes * 60_000 - s.remainingMs} />
+          ) : (
           <div className="talk">
             <span className="row between">
               <span className="mono" style={{ color: C.coral }}>Tú {fmt(s.userMs)}</span>
@@ -255,6 +258,7 @@ function Live({ session }: { session: PracticeSession }) {
               <span style={{ width: `${share * 100}%` }} />
             </span>
           </div>
+          )}
           <button
             className={`hold ${s.holding ? "on" : ""}`}
             onPointerDown={(e) => {
@@ -287,5 +291,33 @@ function Live({ session }: { session: PracticeSession }) {
         </>
       )}
     </main>
+  );
+}
+
+// 4/3/2: the same story three times with less time. The partner paces the rounds out loud; these
+// windows (a minute of warm-up, then 4, 3 and 2 minutes with a short pause between) only guide the eye.
+const ROUNDS = [
+  { len: 4, from: 0, to: 5 * 60_000 },
+  { len: 3, from: 5 * 60_000, to: 8.5 * 60_000 },
+  { len: 2, from: 8.5 * 60_000, to: 11 * 60_000 },
+];
+
+function Rounds({ elapsedMs }: { elapsedMs: number }) {
+  const cur = ROUNDS.findIndex((r) => elapsedMs < r.to);
+  const now = cur === -1 ? ROUNDS.length : cur;
+  return (
+    <div className="rounds">
+      {ROUNDS.map((r, k) => {
+        const state = k < now ? "done" : k === now ? "now" : "next";
+        const left = k === now ? Math.min(r.len * 60_000, r.to - elapsedMs) : r.len * 60_000;
+        return (
+          <span key={k} className={`round-tile ${state}`}>
+            <span className="mono">Ronda {k + 1}</span>
+            <span className="h-md">{fmt(left).replace(/^0/, "")}</span>
+            <span className="mono">{state === "done" ? "Lista" : state === "now" ? "Ahora" : "Sigue"}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }

@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from ..budget import CHEAP_FROM, month_spend
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
-from ..say_it import compare
+from ..say_it import compare, words
 from .sessions import EXT
 from ..models import Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
 from ..session_state import now
@@ -427,28 +427,53 @@ def transcribe_clip(key: str) -> str:
     return " ".join(w["text"].strip() for w in r.json().get("words", [])).strip()
 
 
-@router.post("/review/{item_id}/say", response_model=SayOut)
-async def say_it(item_id: uuid.UUID, request: Request, user: CurrentUser, db: DB):
-    """"Say it again": the learner records the better sentence; we transcribe it with the same
-    local Whisper as evaluations and show which words came through. Grading stays with the learner."""
-    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+async def _hear(request: Request, user, sub: str) -> str:
+    """Saves one short recording, transcribes it with the local Whisper and deletes it."""
     data = await request.body()
     if not data:
         raise api_error(422, "empty_audio", "Empty recording")
     if len(data) > MAX_SAY_BYTES:
         raise api_error(413, "audio_too_large", "Recording too long")
     mime = (request.headers.get("content-type") or "audio/webm").split(";")[0].strip()
-    folder = Path(get_settings().audio_dir) / str(user.id) / f"review-{it.id}"
+    folder = Path(get_settings().audio_dir) / str(user.id) / sub
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex}.{EXT.get(mime, 'bin')}"
     (folder / name).write_bytes(data)
     try:
-        heard = transcribe_clip(f"{user.id}/review-{it.id}/{name}")
+        return transcribe_clip(f"{user.id}/{sub}/{name}")
     except (httpx.HTTPError, ValueError, KeyError):
         raise api_error(503, "audio_unavailable", "Could not transcribe right now")
     finally:
         (folder / name).unlink(missing_ok=True)  # nothing kept: only the comparison matters
+
+
+@router.post("/review/{item_id}/say", response_model=SayOut)
+async def say_it(item_id: uuid.UUID, request: Request, user: CurrentUser, db: DB):
+    """"Say it again": the learner records the better sentence; we transcribe it with the same
+    local Whisper as evaluations and show which words came through. Grading stays with the learner."""
+    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    heard = await _hear(request, user, f"review-{it.id}")
     return SayOut(heard=heard, **compare(it.better, heard, it.said))
+
+
+class DrillOut(BaseModel):
+    heard: str
+    ok: bool
+    targets: list[WordHit]
+
+
+@router.post("/drill/check", response_model=DrillOut)
+async def drill_check(request: Request, user: CurrentUser, targets: list[str] = Query(default_factory=list, max_length=6)):
+    """Drill answer: free speech, so only the target words or phrases are checked (each one must be
+    heard, in its own order). The tip's model answer stays on screen for the learner to compare."""
+    heard = await _hear(request, user, "drill")
+    said = words(heard)
+    hits = []
+    for t in targets[:6]:
+        tw = words(t[:60])
+        hit = bool(tw) and any(said[i : i + len(tw)] == tw for i in range(len(said) - len(tw) + 1))
+        hits.append(WordHit(w=t[:60], hit=hit, fix=True))
+    return DrillOut(heard=heard, ok=bool(hits) and all(h.hit for h in hits), targets=hits)
 
 
 class UsageOut(BaseModel):

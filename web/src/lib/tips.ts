@@ -3,6 +3,8 @@
  * so the review card and the skill screen can link to it and the tip can show your own slip. */
 
 export type Example = { ok: boolean; text: string };
+/** One drill card: a situation in Spanish, the words your answer must use, and a model answer. */
+export type DrillCard = { situation: string; targets: string[]; answer: string };
 export type Tip = {
   id: string;
   title: string;
@@ -17,8 +19,10 @@ export type Tip = {
   timeline?: boolean;
   examples: Example[];
   trap: string;
-  /** Skill to drill from the "Practicar" button. */
+  /** Skill for a longer voice session on it. */
   drill: string;
+  /** Short spoken answers, one per card (about 3 minutes in all). */
+  cards: DrillCard[];
 };
 
 // **word** marks the bold part of an example or trap.
@@ -42,6 +46,12 @@ export const TIPS: Tip[] = [
     ],
     trap: 'En español dices "trabajo aquí desde…". En inglés, con since y for va **have + worked**.',
     drill: "present_perfect",
+    cards: [
+      { situation: "Un cliente pregunta cuánto tiempo llevas usando Go. Empezaste en 2022.", targets: ["since", "have"], answer: "I've used Go since 2022." },
+      { situation: "Tu jefe pregunta cuánto tiempo lleva caído el servidor. Lleva dos horas.", targets: ["for", "been"], answer: "It's been down for two hours." },
+      { situation: "Alguien nuevo pregunta desde cuándo trabajas en el equipo. Desde marzo.", targets: ["since", "have"], answer: "I've worked on this team since March." },
+      { situation: "En el standup: llevan tres días bloqueados por el otro equipo.", targets: ["for", "have been"], answer: "We've been blocked for three days." },
+    ],
   },
   {
     id: "pasado-perfect",
@@ -61,6 +71,12 @@ export const TIPS: Tip[] = [
     ],
     trap: "Si dices cuándo pasó (yesterday, last year, at 5), es **pasado simple**. Siempre.",
     drill: "present_perfect",
+    cards: [
+      { situation: "Cuenta qué hiciste ayer en el trabajo.", targets: ["yesterday"], answer: "Yesterday I fixed the login bug." },
+      { situation: "Di cuántos tickets has cerrado esta semana. Van cinco.", targets: ["have closed", "this week"], answer: "I've closed five tickets this week." },
+      { situation: "Te preguntan si ya terminaste el reporte. Sí, ya.", targets: ["have already"], answer: "Yes, I've already finished it." },
+      { situation: "Cuenta cuándo empezaste en tu trabajo actual: en 2021.", targets: ["started", "in 2021"], answer: "I started here in 2021." },
+    ],
   },
   {
     id: "articulos",
@@ -81,6 +97,12 @@ export const TIPS: Tip[] = [
     ],
     trap: 'En español dices "soy ingeniero" y "la vida". En inglés es **an engineer** y **life**, al revés.',
     drill: "articles",
+    cards: [
+      { situation: "Preséntate: di a qué te dedicas.", targets: ["I am a"], answer: "I'm a software developer." },
+      { situation: "Di que la reunión de hoy fue larga (la que ya conocen).", targets: ["the meeting"], answer: "The meeting today was long." },
+      { situation: "Di que el café te ayuda a concentrarte (el café en general).", targets: ["coffee helps"], answer: "Coffee helps me focus." },
+      { situation: "Di que encontraste un bug en el código.", targets: ["a bug", "the code"], answer: "I found a bug in the code." },
+    ],
   },
   {
     id: "in-on-at",
@@ -101,6 +123,12 @@ export const TIPS: Tip[] = [
     ],
     trap: 'En español todo es "en". En inglés el día lleva **on**: on Monday, on May 3rd.',
     drill: "prepositions",
+    cards: [
+      { situation: "Di cuándo es la demo: el lunes a las 10.", targets: ["on monday", "at"], answer: "The demo is on Monday at 10." },
+      { situation: "Di cuándo lanzaron el producto: en julio.", targets: ["in july"], answer: "We launched it in July." },
+      { situation: "Di que trabajas mejor en la mañana.", targets: ["in the morning"], answer: "I work better in the morning." },
+      { situation: "Di que la llamada es al mediodía del viernes.", targets: ["at noon", "on friday"], answer: "The call is at noon on Friday." },
+    ],
   },
   {
     id: "make-do",
@@ -121,6 +149,12 @@ export const TIPS: Tip[] = [
     ],
     trap: 'En español todo es "hacer". Un error se **make**: I made a mistake.',
     drill: "collocations",
+    cards: [
+      { situation: "Di que cometiste un error en el deploy.", targets: ["made a mistake"], answer: "I made a mistake in the deploy." },
+      { situation: "Di que vas a hacer el code review después de comer.", targets: ["do the code review"], answer: "I'll do the code review after lunch." },
+      { situation: "Di que hoy tienen que tomar una decisión.", targets: ["make a decision"], answer: "We need to make a decision today." },
+      { situation: "Pídele un favor a un compañero.", targets: ["do me a favor"], answer: "Could you do me a favor?" },
+    ],
   },
   {
     id: "will-going-to",
@@ -140,6 +174,12 @@ export const TIPS: Tip[] = [
     ],
     trap: 'No traduzcas "voy a" como **I go to**. Es **I\'m going to**, o simplemente **I\'ll**.',
     drill: "future_forms",
+    cards: [
+      { situation: "Ya tienen el plan: migrar la base de datos el próximo sprint.", targets: ["going to"], answer: "We're going to migrate the database next sprint." },
+      { situation: "Alguien reporta un error ahora mismo. Ofrece revisarlo ya.", targets: ["i will"], answer: "I'll check it right now." },
+      { situation: "Promete enviar el reporte antes del viernes.", targets: ["will send"], answer: "I'll send the report before Friday." },
+      { situation: "Di qué vas a presentar mañana en la demo (ya lo tenías planeado).", targets: ["going to present"], answer: "Tomorrow I'm going to present the new dashboard." },
+    ],
   },
 ];
 

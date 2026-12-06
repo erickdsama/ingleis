@@ -391,3 +391,29 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 @media (max-height: 760px) { .diag-tile { min-height: 104px; } }
 /* The main action of a screen stays in view right above the bottom nav. */
 .sticky-cta { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 88px); z-index: 19; display: flex; flex-direction: column; }
+
+/* 4/3/2 story rounds (room) */
+.rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: none; }
+.round-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 18px; padding: 8px 4px; background: var(--surface); color: var(--ink); }
+.round-tile .mono { font-size: 10px; }
+.round-tile.done { background: var(--aqua); color: var(--dark); }
+.round-tile.now { background: var(--coral); color: var(--dark); }
+
+/* Bottom sheet (flag a fix) */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: screen-in 180ms ease-out both; }
+.sheet {
+  width: 100%; max-width: 480px; background: var(--surface); border-radius: 28px 28px 0 0; display: flex; flex-direction: column; gap: 10px;
+  padding: 10px 18px calc(env(safe-area-inset-bottom) + 18px); max-height: 90dvh; overflow: auto;
+}
+.sheet-handle { align-self: center; width: 44px; height: 5px; border-radius: 3px; background: #555; margin-bottom: 6px; }
+.sheet-option {
+  display: flex; align-items: center; justify-content: space-between; min-height: 50px; border-radius: 16px; border: 0; padding: 0 16px;
+  background: #1f1f1f; color: var(--ink); font: 500 15px var(--body); text-align: left; outline: none;
+}
+.sheet-option.on { background: var(--coral); color: var(--dark); }
+input.sheet-option::placeholder { color: #8a8a8a; }
+input.sheet-option.on::placeholder { color: rgba(28, 28, 28, 0.6); }
+.clamp1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 760px) {
+  .due-list > .tip-row:nth-child(n + 4) { display: none; }
+}

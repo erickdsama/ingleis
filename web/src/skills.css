@@ -46,3 +46,7 @@
   .skill-row { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
   .tip-row { min-height: 56px; padding-top: 11px; padding-bottom: 11px; }
 }
+@media (max-height: 760px) {
+  .drill-last { display: none; }
+  .drill-pattern .pair small { display: none; }
+}

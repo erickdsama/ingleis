@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     openai_realtime_voice: str = "marin"
 
     gemini_api_key: str | None = None
+    # Only read to show whether evaluation is set up; the Go worker is what calls Claude.
+    anthropic_api_key: str | None = None
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_live_voice: str = "Aoede"
 

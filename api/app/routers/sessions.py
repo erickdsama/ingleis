@@ -14,7 +14,7 @@ from ..deps import DB, CurrentUser, api_error, get_owned
 from ..budget import month_spend
 from ..models import AudioChunk, Evaluation, PracticeSession, Profile, SessionEvent, UsageRecord
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
-from ..scenarios import plan_for
+from ..scenarios import custom_situation, plan_for
 from .news import news_plan
 from ..schemas import SessionIn, SessionOut
 from ..session_state import OPEN, elapsed_ms, now, transition
@@ -47,6 +47,13 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         plan = news_plan(db, user, interests, body.plan.get("news_id"))
         if plan is None:
             mode, plan = "free", plan_for("free", role=role, interests=interests)
+    elif mode == "situation" and set(body.plan) == {"situation"}:
+        plan = plan_for(mode, role=role, interests=interests, situation=str(body.plan["situation"]))
+    elif mode == "situation" and set(body.plan) == {"custom"}:
+        text = str(body.plan["custom"]).strip()
+        if len(text) < 8:
+            raise api_error(422, "situation_too_short", "Describe the situation in a few words")
+        plan = custom_situation(text, role=role)
     elif mode == "structures" and set(body.plan) == {"skill"}:
         # Drill one skill from the map: the server writes the plan.
         plan = plan_for(mode, role=role, interests=interests, structure=str(body.plan["skill"]))

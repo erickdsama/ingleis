@@ -7,6 +7,9 @@ import { auth } from "./lib/auth";
 import Skills from "./pages/Skills";
 import SkillDetail from "./pages/SkillDetail";
 import Tips from "./pages/Tips";
+import Drill from "./pages/Drill";
+import Situations from "./pages/Situations";
+import Keys from "./pages/Keys";
 import TipPage from "./pages/TipPage";
 import History from "./pages/History";
 import Home from "./pages/Home";
@@ -50,6 +53,9 @@ function App() {
       <Route path="/habilidades/:key" element={<SkillDetail />} />
       <Route path="/tips" element={<Tips />} />
       <Route path="/tips/:id" element={<TipPage />} />
+      <Route path="/tips/:id/drill" element={<Drill />} />
+      <Route path="/practicar/situaciones" element={<Situations />} />
+      <Route path="/perfil/llaves" element={<Keys />} />
       <Route path="/sesion/:id" element={<Room />} />
       <Route path="/sesion/:id/resumen" element={<Summary />} />
       <Route path="*" element={<Navigate to="/" replace />} />

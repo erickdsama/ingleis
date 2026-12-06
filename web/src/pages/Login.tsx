@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api } from "../api/client";
+import { Cta, Mascot, C } from "../components/ui";
 import { auth } from "../lib/auth";
 
 const ERRORS: Record<string, string> = {
@@ -36,23 +37,22 @@ export default function Login() {
 
   return (
     <main className="screen">
-      <div className="topbar">
-        <span className="brand">Ingleis</span>
+      <span className="h-sm" style={{ letterSpacing: "0.04em" }}>Ingleis</span>
+      <div className="card coral" style={{ borderRadius: 30, padding: 22, minHeight: 280, justifyContent: "space-between" }}>
+        <span className="mono">Tu compañero de inglés</span>
+        <span className="h-xl" style={{ fontSize: 56, maxWidth: 260, position: "relative", zIndex: 1 }}>Habla más inglés</span>
+        <p style={{ fontSize: 15, maxWidth: 210, position: "relative", zIndex: 1 }}>Te deja hablar, te corrige sin cortarte y aprende de tus errores.</p>
+        <span style={{ position: "absolute", right: -14, bottom: 16 }}>
+          <Mascot color={C.aqua} size={140} rotate={-8} mood="smile" />
+        </span>
       </div>
-      <h1>
-        Habla
-        <br />
-        más inglés
-      </h1>
-      <p className="lead">Un compañero de voz que te deja hablar, te corrige sin cortarte y aprende de tus errores.</p>
-      <form className="card coral" onSubmit={submit}>
-        <span className="label">{mode === "signup" ? "Crea tu cuenta" : "Entra"}</span>
+      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label className="field">
-          <span className="label">Correo</span>
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <span className="mono muted">Correo</span>
+          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@correo.com" />
         </label>
         <label className="field">
-          <span className="label">Contraseña</span>
+          <span className="mono muted">Contraseña{mode === "signup" ? " · 8 o más" : ""}</span>
           <input
             type="password"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
@@ -62,13 +62,14 @@ export default function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && <p style={{ fontWeight: 600 }}>{error}</p>}
-        <button className="btn light" disabled={busy}>
+        {error && <p className="error">{error}</p>}
+        <Cta type="submit" disabled={busy}>
           {busy ? "Un momento…" : mode === "signup" ? "Crear cuenta" : "Entrar"}
-        </button>
+        </Cta>
       </form>
-      <button className="btn ghost" onClick={() => setMode(mode === "signup" ? "login" : "signup")}>
-        {mode === "signup" ? "Ya tengo cuenta" : "Crear una cuenta nueva"}
+      <span className="spacer" />
+      <button className="mono muted" style={{ background: "none", border: 0, padding: 12, textTransform: "none", fontSize: 13 }} onClick={() => setMode(mode === "signup" ? "login" : "signup")}>
+        {mode === "signup" ? "¿Ya tienes cuenta? Entra" : "¿Nueva por aquí? Crea una cuenta"}
       </button>
     </main>
   );

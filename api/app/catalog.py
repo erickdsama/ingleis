@@ -24,10 +24,10 @@ GOALS: list[dict[str, str]] = [
 ]
 
 COMFORT: list[dict[str, str]] = [
-    {"id": "freeze", "label": "Me bloqueo y no me salen las palabras"},
-    {"id": "slow", "label": "Me entienden, pero tardo mucho en armar las frases"},
-    {"id": "errors", "label": "Hablo con soltura, pero con errores"},
-    {"id": "polish", "label": "Me siento bien, quiero pulir"},
+    {"id": "freeze", "label": "Me bloqueo", "hint": "Entiendo, pero no me salen las palabras"},
+    {"id": "slow", "label": "Voy lento", "hint": "Me entienden, pero tardo en armar las frases"},
+    {"id": "errors", "label": "Hablo con errores", "hint": "Tengo soltura, pero se me escapan cosas"},
+    {"id": "polish", "label": "Quiero pulir", "hint": "Me siento bien, quiero sonar más natural"},
 ]
 
 LEVELS: list[dict[str, str]] = [

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, type PracticeSession } from "../api/client";
+import { Cta, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { SessionEngine } from "../lib/sessionEngine";
 
 const ERRORS: Record<string, string> = {
@@ -11,9 +12,27 @@ const ERRORS: Record<string, string> = {
   voice_rate_limited: "El proveedor de voz está saturado. Intenta en un momento.",
 };
 
+const MODE_LABEL: Record<string, string> = {
+  diagnostic: "Diagnóstico",
+  situation: "Situación",
+  structures: "Estructuras",
+  story: "Historia 4/3/2",
+  free: "Plática libre",
+  news: "Noticias",
+  today: "Sesión de hoy",
+};
+
+const DIAGNOSTIC_TOPICS = [
+  { t: "Cuéntame de tu trabajo", bg: C.aqua },
+  { t: "Un problema que resolviste", bg: C.mustard },
+  { t: "Tus planes para el próximo año", bg: C.periwinkle, ink: C.white },
+];
+
+const DONE = new Set(["finished", "evaluating", "evaluated", "failed"]);
+
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export default function Room() {
@@ -25,9 +44,21 @@ export default function Room() {
     api<PracticeSession>(`/v1/sessions/${id}`).then(setSession).catch(() => setError(true));
   }, [id]);
 
-  if (error) return <main className="screen"><p className="error">No encontré esta sesión.</p><Link to="/" className="btn ghost">Inicio</Link></main>;
+  if (error)
+    return (
+      <main className="screen">
+        <p className="error">No encontré esta sesión.</p>
+        <Cta to="/" tone="dark" icon={null}>Inicio</Cta>
+      </main>
+    );
   if (!session) return <main className="screen" />;
   return <Live session={session} />;
+}
+
+/** What the session is about, in one line, from the plan the server picked. */
+function brief(s: PracticeSession): string {
+  const p = s.plan as Record<string, unknown>;
+  return String(p.scenario ?? p.structure_prompt ?? p.topic ?? p.topics ?? "");
 }
 
 function Live({ session }: { session: PracticeSession }) {
@@ -45,90 +76,201 @@ function Live({ session }: { session: PracticeSession }) {
     };
   }, [engine]);
 
-  if (session.status === "finished") return <Navigate to={`/sesion/${session.id}/resumen`} replace />;
+  if (DONE.has(session.status)) return <Navigate to={`/sesion/${session.id}/resumen`} replace />;
 
-  const total = s.userMs + s.tutorMs;
-  const share = total ? s.userMs / total : 0;
   const title = String(session.plan.title ?? "Práctica");
-  const orb = s.phase === "connecting" ? "connecting" : s.holding ? "holding" : s.speaker;
+  const label = `${MODE_LABEL[session.mode] ?? session.mode} · ${session.planned_minutes} min`;
+  const dropped = s.phase === "paused" && (s.pauseReason === "network" || s.pauseReason === "device");
 
-  if (s.phase === "idle" || s.phase === "paused" || s.phase === "error")
+  // Before starting, or paused by the learner.
+  if ((s.phase === "idle" || s.phase === "paused" || s.phase === "error") && !dropped) {
+    const paused = s.phase === "paused";
     return (
       <main className="screen">
-        <div className="topbar">
-          <Link to="/" className="back">← Inicio</Link>
-          <span className="label">{session.planned_minutes} min</span>
+        <div className="row between">
+          <Link to="/" className="mono muted">← Inicio</Link>
+          <span className="mono muted">{paused ? `En pausa · quedan ${fmt(s.remainingMs)}` : label}</span>
         </div>
-        <h1>{title}</h1>
-        <div className="card coral">
-          <span className="label">{s.phase === "paused" ? "En pausa" : "Antes de empezar"}</span>
-          {s.phase === "paused" ? (
-            <p>Te quedan {fmt(s.remainingMs)}. El compañero retoma donde se quedaron.</p>
-          ) : (
-            <>
-              <p>Habla tú la mayor parte del tiempo. Si necesitas pensar, mantén presionado «Mantén para pensar» y no te va a quitar la palabra.</p>
-              <p>Con audífonos suena mejor y se mide mejor.</p>
-            </>
-          )}
-        </div>
+        {session.mode === "diagnostic" && !paused ? (
+          <>
+            <h1 className="h-xl" style={{ fontSize: 56 }}>Hablemos 5 minutos</h1>
+            <p className="lead">Sin examen ni calificación. Solo una plática para saber cómo hablas hoy.</p>
+            <div className="grid2" style={{ flex: "1 1 auto" }}>
+              {DIAGNOSTIC_TOPICS.map((t, i) => (
+                <div key={t.t} className="card" style={{ background: t.bg, color: t.ink ?? C.bg, justifyContent: "space-between", minHeight: 150 }}>
+                  <span className="mono">0{i + 1}</span>
+                  <span className="h-sm">{t.t}</span>
+                </div>
+              ))}
+              <div className="card surface" style={{ alignItems: "center", justifyContent: "center", minHeight: 150 }}>
+                <Mascot color={C.coral} size={100} rotate={-6} mood="oh" />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="h-xl">{title}</h1>
+            {brief(session) && (
+              <div className="card coral" style={{ flexDirection: "row", alignItems: "flex-end" }}>
+                <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <span className="mono">{paused ? "Donde se quedaron" : "De qué va"}</span>
+                  <p style={{ fontSize: 15 }}>{brief(session)}</p>
+                </span>
+                <Mascot color={C.aqua} size={76} rotate={-8} mood="smile" />
+              </div>
+            )}
+            <div className="card periwinkle">
+              <span className="mono">Tip</span>
+              <p style={{ fontSize: 15 }}>
+                Habla tú la mayor parte del tiempo. Si necesitas pensar, mantén presionado el botón amarillo y no te quita la palabra.
+              </p>
+            </div>
+            <div className="card surface">
+              <span className="mono muted">Mejor con audífonos</span>
+              <p>Se oye mejor y se mide mejor cuánto hablas tú.</p>
+            </div>
+            <span className="spacer" />
+          </>
+        )}
         {s.error && <p className="error">{ERRORS[s.error] ?? `Algo falló (${s.error}).`}</p>}
-        <button className="btn" onClick={() => void engine.start(s.error === "session_open_elsewhere")}>
-          {s.phase === "paused" ? "Seguir" : s.error === "session_open_elsewhere" ? "Abrirla aquí" : "Empezar"}
-        </button>
-        {s.phase === "paused" && (
-          <button className="btn ghost" onClick={() => void engine.finish()}>
+        <Cta tone="coral" icon="mic" onClick={() => void engine.start(s.error === "session_open_elsewhere")}>
+          {paused ? "Seguir hablando" : s.error === "session_open_elsewhere" ? "Abrirla aquí" : "Empezar a hablar"}
+        </Cta>
+        {paused && (
+          <Cta tone="dark" icon={null} onClick={() => void engine.finish()}>
             Terminar aquí
-          </button>
+          </Cta>
         )}
       </main>
     );
+  }
+
+  const total = s.userMs + s.tutorMs;
+  const share = total ? s.userMs / total : 0.5;
+  const connecting = s.phase === "connecting";
+  const finishing = s.phase === "finishing" || s.phase === "finished";
+  const grey = connecting || dropped || finishing;
+  const live = s.phase === "live";
+  const speaking = s.holding ? "holding" : s.speaker === "user" ? "user" : "";
+  const status = connecting
+    ? ["Llamando a tu compañero…", ""]
+    : dropped
+      ? ["Se cortó la conexión", "Lo que dijiste hasta aquí está guardado"]
+      : finishing
+        ? ["Guardando tu sesión…", ""]
+        : s.holding
+          ? ["Pensando…", "No te va a interrumpir mientras lo mantengas"]
+          : s.speaker === "tutor"
+            ? ["Tu compañero está hablando", "Mantén el botón amarillo para responder después"]
+            : ["Te está escuchando", "Tómate tu tiempo. Sigue hablando."];
+  const scale = live ? 1 + s.level * 0.25 : 1;
+  const lines = s.lines.slice(-2);
 
   return (
-    <main className="screen room">
-      <div className="topbar">
-        <span className="label">{title}</span>
-        <span className="label">{fmt(s.remainingMs)}</span>
+    <main className="screen" style={{ height: "100dvh", minHeight: 0 }}>
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span className="mono muted">{MODE_LABEL[session.mode] ?? session.mode} · quedan {fmt(s.remainingMs)}</span>
+          <span className="h-md">{title}</span>
+        </span>
+        <Tag dot={connecting ? C.mustard : dropped ? C.coral : live ? C.coral : C.muted}>
+          {connecting ? "Conectando" : dropped ? "Sin conexión" : live ? "En vivo" : "…"}
+        </Tag>
       </div>
-      <div className="orb-wrap">
-        <div className={`orb ${orb}`} style={{ transform: `scale(${1 + s.level * 0.35})` }} />
+
+      <div className={`stage ${grey ? "grey" : ""} ${speaking}`}>
+        {connecting ? (
+          <span className="dashring" />
+        ) : (
+          <>
+            <span className="ring r1" style={{ transform: `scale(${1 + (scale - 1) * 0.5})` }} />
+            <span className="ring r2" style={{ transform: `scale(${1 + (scale - 1) * 0.75})` }} />
+          </>
+        )}
+        <span className="ring r3" style={{ transform: `scale(${scale})`, background: grey ? "#46504F" : undefined, width: connecting ? 170 : undefined, height: connecting ? 170 : undefined }} />
+        <span className={`mascot ${connecting ? "breathe" : ""}`}>
+          <Mascot color={C.aqua} size={130} mood={s.holding ? "calm" : s.speaker === "tutor" ? "wow" : dropped ? "oh" : "smile"} dim={dropped} />
+        </span>
+        <span className="status">
+          <span className="mono">{status[0]}</span>
+          {connecting ? (
+            <span className="dots">
+              <i style={{ background: C.coral }} />
+              <i style={{ background: C.mustard }} />
+              <i style={{ background: C.aqua }} />
+            </span>
+          ) : (
+            status[1] && <span>{status[1]}</span>
+          )}
+        </span>
       </div>
-      {captions && (
+
+      {captions && live && (
         <div className="captions">
-          {s.lines.slice(-6).map((l, i) => (
-            <div key={i} className={`bubble ${l.who}`}>{l.text}</div>
-          ))}
+          <span className="mono muted">Subtítulos</span>
+          {lines.length ? lines.map((l, i) => <p key={i} style={{ color: l.who === "tutor" ? C.white : C.aqua }}>{l.text}</p>) : <p className="muted">…</p>}
         </div>
       )}
-      <div>
-        <div className="talkbar" title="Meta: tú 65% o más">
-          <div className="you" style={{ width: `${share * 100}%` }} />
-          <div className="them" style={{ width: `${total ? (1 - share) * 100 : 0}%` }} />
-        </div>
-        <div className="legend" style={{ marginTop: 6 }}>
-          <span>Tú {Math.round(share * 100)}%</span>
-          <span>Meta 65%</span>
-        </div>
-      </div>
-      <button
-        className={`btn ${s.holding ? "light" : "ghost"} hold`}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          engine.hold(true);
-        }}
-        onPointerUp={() => engine.hold(false)}
-        onPointerCancel={() => engine.hold(false)}
-        onContextMenu={(e) => e.preventDefault()}
-        disabled={s.phase !== "live"}
-      >
-        {s.holding ? "Pensando… suelta para seguir" : "Mantén para pensar"}
-      </button>
-      <div className="controls">
-        <button className="btn ghost" onClick={() => setCaptions(!captions)}>{captions ? "Sin texto" : "Subtítulos"}</button>
-        <button className="btn ghost" onClick={() => void engine.pause("user")} disabled={s.phase !== "live"}>Pausa</button>
-      </div>
-      <button className="btn" onClick={() => void engine.finish()} disabled={s.phase !== "live"}>
-        {s.phase === "connecting" ? "Conectando…" : s.phase === "finishing" ? "Cerrando…" : "Terminar"}
-      </button>
+
+      {connecting ? (
+        <>
+          <div className="card periwinkle">
+            <span className="mono">Tip</span>
+            <p style={{ fontSize: 15 }}>¿Te atoras? Di "How do you say…?" y sigue adelante.</p>
+          </div>
+          <div className="room-controls">
+            <button className="pillbtn grow" onClick={() => nav("/")}>Cancelar</button>
+            <button className="pillbtn grow end" disabled style={{ background: "#6a3d37", color: C.bg }}>Conectando…</button>
+          </div>
+        </>
+      ) : dropped ? (
+        <>
+          <Cta tone="coral" icon="mic" onClick={() => void engine.start()}>Reconectar</Cta>
+          <Cta tone="dark" icon={null} onClick={() => void engine.finish()}>Terminar aquí</Cta>
+        </>
+      ) : (
+        <>
+          <div className="talk">
+            <span className="row between">
+              <span className="mono" style={{ color: C.coral }}>Tú {fmt(s.userMs)}</span>
+              <span className="mono muted">Meta 65%</span>
+              <span className="mono" style={{ color: C.aqua }}>Compañero {fmt(s.tutorMs)}</span>
+            </span>
+            <span className="bar">
+              <span style={{ width: `${share * 100}%` }} />
+            </span>
+          </div>
+          <button
+            className={`hold ${s.holding ? "on" : ""}`}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              engine.hold(true);
+            }}
+            onPointerUp={() => engine.hold(false)}
+            onPointerCancel={() => engine.hold(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            disabled={!live}
+          >
+            <span className="round">
+              <Icon name="hand" size={24} stroke={2} />
+            </span>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span className="h-sm" style={{ fontSize: 24, lineHeight: 1 }}>{s.holding ? "Suelta para seguir" : "Mantén para pensar"}</span>
+              <span style={{ fontSize: 13 }}>Tu compañero espera mientras lo mantienes</span>
+            </span>
+          </button>
+          <div className="room-controls">
+            <button className="pillbtn grow" onClick={() => setCaptions(!captions)} aria-pressed={captions}>
+              <span className="cc" style={{ background: captions ? C.white : "transparent", color: captions ? C.bg : C.white, borderColor: C.white }}>CC</span>
+              Subtítulos
+            </button>
+            <Round icon="pause" size={56} tone="dark" onClick={() => void engine.pause("user")} label="Pausa" />
+            <button className="pillbtn end" onClick={() => void engine.finish()} disabled={!live}>
+              {finishing ? "…" : "Terminar"}
+            </button>
+          </div>
+        </>
+      )}
     </main>
   );
 }

@@ -168,10 +168,11 @@ export function Tag({ dot, children, light = false }: { dot?: string; children: 
   );
 }
 
-export function TopTitle({ title, back = "/", right }: { title: string; back?: string; right?: ReactNode }) {
+/** Screen title. Tab screens use the bottom nav to move around, so there is no back button unless one is asked for. */
+export function TopTitle({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   return (
     <div className="top-title">
-      <Round icon="back" to={back} label="Atrás" />
+      {back && <Round icon="back" to={back} label="Atrás" />}
       <h1 className="h-lg">{title}</h1>
       {right && <span style={{ marginLeft: "auto" }}>{right}</span>}
     </div>

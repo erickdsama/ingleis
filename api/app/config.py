@@ -1,0 +1,40 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """All runtime configuration comes from environment variables (or a .env file).
+
+    Bring your own keys: every provider whose key is missing is simply left out of the lab,
+    and with no keys at all the app runs a fake voice in the browser.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+    data_dir: str = "./data"
+
+    openai_api_key: str | None = None
+    # Full-duplex primary candidate.
+    openai_live_model: str = "gpt-live-1.1"
+    openai_live_voice: str = "marin"
+    # Turn-based cheap candidate (same API Cracker uses).
+    openai_realtime_model: str = "gpt-realtime-2.1-mini"
+    openai_realtime_voice: str = "marin"
+
+    gemini_api_key: str | None = None
+    gemini_live_model: str = "gemini-3.1-flash-live-preview"
+    gemini_live_voice: str = "Aoede"
+
+    # Required by the lab endpoints when set. Set it on any deployment reachable from the internet,
+    # otherwise anyone who finds the URL can spend your voice credit.
+    lab_access_code: str | None = None
+
+    # Hard cap for one lab conversation, so a forgotten tab can't burn the budget.
+    lab_max_minutes: int = 12
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

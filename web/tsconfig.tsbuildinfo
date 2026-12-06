@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","./src/api/client.ts","./src/lib/audio.ts","./src/lib/labSession.ts","./src/lib/micCheck.ts","./src/lib/providers.ts","./src/lib/trial.ts","./src/pages/Home.tsx","./src/pages/Lab.tsx","./src/pages/MicTest.tsx","./src/pages/Results.tsx"],"version":"5.9.3"}

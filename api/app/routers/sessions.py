@@ -15,6 +15,7 @@ from ..budget import month_spend
 from ..models import AudioChunk, Evaluation, PracticeSession, Profile, SessionEvent, UsageRecord
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
 from ..scenarios import plan_for
+from .news import news_plan
 from ..schemas import SessionIn, SessionOut
 from ..session_state import OPEN, elapsed_ms, now, transition
 
@@ -38,9 +39,18 @@ def _require_client(s: PracticeSession, client_id: str) -> None:
 def create_session(body: SessionIn, user: CurrentUser, db: DB):
     """Creates a session. Without a plan, the server picks one for the mode from the profile."""
     profile = db.get(Profile, user.id)
-    plan = body.plan or plan_for(body.mode, role=(profile.role if profile else None) or "professional", interests=profile.interests if profile else [])
-    minutes = 5 if body.mode == "diagnostic" else body.planned_minutes
-    s = PracticeSession(user_id=user.id, mode=body.mode, planned_minutes=minutes, plan=plan)
+    role = (profile.role if profile else None) or "professional"
+    interests = profile.interests if profile else []
+    mode = body.mode
+    if mode == "news":
+        # Headline comes from our own table; with no news available it becomes a free talk.
+        plan = news_plan(db, user, interests, body.plan.get("news_id"))
+        if plan is None:
+            mode, plan = "free", plan_for("free", role=role, interests=interests)
+    else:
+        plan = body.plan or plan_for(mode, role=role, interests=interests)
+    minutes = 5 if mode == "diagnostic" else body.planned_minutes
+    s = PracticeSession(user_id=user.id, mode=mode, planned_minutes=minutes, plan=plan)
     db.add(s)
     db.commit()
     return s

@@ -374,3 +374,12 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 .say-mic.on .say-mic-icon { animation: say-pulse 1.1s ease-in-out infinite; }
 .say-mic:disabled { opacity: 0.6; }
 @keyframes say-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 123, 107, 0.6); } 50% { box-shadow: 0 0 0 10px rgba(244, 123, 107, 0); } }
+
+/* News headline picker inside the open news card */
+.headline {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left;
+  border: 2px solid rgba(28, 28, 28, 0.18); background: rgba(255, 255, 255, 0.22); color: inherit;
+  border-radius: 16px; padding: 10px 12px; font: inherit; cursor: pointer;
+}
+.headline.on { border-color: var(--dark); background: rgba(255, 255, 255, 0.55); }
+.headline-title { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

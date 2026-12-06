@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type PracticeSession, type Today, type UserProfile } from "../api/client";
+import { api, type NewsItem, type PracticeSession, type Today, type UserProfile } from "../api/client";
 import { MicGate } from "../components/MicGate";
 import { BottomNav, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { useMicPermission } from "../lib/micPermission";
@@ -39,12 +39,14 @@ function streak(sessions: PracticeSession[]) {
 export default function Home({ profile }: { profile: UserProfile }) {
   const mic = useMicPermission();
   const [today, setToday] = useState<Today | null>(null);
+  const [headline, setHeadline] = useState<NewsItem | null>(null);
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
 
   useEffect(() => {
     api<Today>("/v1/today").then(setToday).catch(() => undefined);
+    api<NewsItem[]>("/v1/news").then((n) => setHeadline(n[0] ?? null)).catch(() => undefined);
     api<PracticeSession[]>("/v1/sessions").then(setSessions).catch(() => undefined);
   }, []);
 
@@ -131,19 +133,22 @@ export default function Home({ profile }: { profile: UserProfile }) {
         </Link>
       </div>
 
-      <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "center", opacity: 0.85 }}>
-        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono">Noticias del día · pronto</span>
-          <span className="h-sm">Temas de lo que te interesa, cada día</span>
-        </span>
-      </div>
+      {headline && (
+        <Link to={`/practicar?modo=news&noticia=${headline.id}`} className="card periwinkle" style={{ flexDirection: "row", alignItems: "center" }}>
+          <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span className="mono">Noticias del día · {headline.domain}</span>
+            <span className="h-sm headline-title" style={{ fontWeight: 700 }}>{headline.title}</span>
+          </span>
+          <Round icon="arrow" tone="white" size={40} />
+        </Link>
+      )}
 
       <Link to="/practicar" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span className="mono muted">Por tu cuenta · 15 a 45 min</span>
           <span className="h-sm">Elegir otra práctica</span>
         </span>
-        <Tag dot={C.coral}>4 modos</Tag>
+        <Tag dot={C.coral}>5 modos</Tag>
       </Link>
 
       <span className="spacer" />

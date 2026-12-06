@@ -224,6 +224,13 @@ export interface Progress {
   }[];
 }
 
+export type SayResult = {
+  heard: string;
+  score: number;
+  ok: boolean;
+  words: { w: string; hit: boolean; fix: boolean }[];
+};
+
 export type NewsItem = {
   id: string;
   topic: string;

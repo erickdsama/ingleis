@@ -5,13 +5,18 @@ import uuid
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query
+from pathlib import Path
+
+import httpx
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from ..budget import CHEAP_FROM, month_spend
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
+from ..say_it import compare
+from .sessions import EXT
 from ..models import Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
 from ..session_state import now
 from .sessions import start_evaluation
@@ -285,6 +290,57 @@ def progress(user: CurrentUser, db: DB, limit: int = Query(30, ge=1, le=100)):
         level=next((p.level for p in reversed(points) if p.level), None),
         points=points,
     )
+
+
+MAX_SAY_BYTES = 1024 * 1024  # ~30 s of compressed speech; a sentence needs far less
+
+
+class WordHit(BaseModel):
+    w: str
+    hit: bool
+    fix: bool
+
+
+class SayOut(BaseModel):
+    heard: str
+    score: float
+    ok: bool
+    words: list[WordHit]
+
+
+def transcribe_clip(key: str) -> str:
+    """Runs one short clip through the audio service. Split out so tests can replace it."""
+    r = httpx.post(
+        f"{get_settings().audio_url}/v1/analyze",
+        json={"language": "en", "segments": [{"start_ms": 0, "files": [key]}]},
+        timeout=60,
+    )
+    r.raise_for_status()
+    return " ".join(w["text"].strip() for w in r.json().get("words", [])).strip()
+
+
+@router.post("/review/{item_id}/say", response_model=SayOut)
+async def say_it(item_id: uuid.UUID, request: Request, user: CurrentUser, db: DB):
+    """"Say it again": the learner records the better sentence; we transcribe it with the same
+    local Whisper as evaluations and show which words came through. Grading stays with the learner."""
+    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    data = await request.body()
+    if not data:
+        raise api_error(422, "empty_audio", "Empty recording")
+    if len(data) > MAX_SAY_BYTES:
+        raise api_error(413, "audio_too_large", "Recording too long")
+    mime = (request.headers.get("content-type") or "audio/webm").split(";")[0].strip()
+    folder = Path(get_settings().audio_dir) / str(user.id) / f"review-{it.id}"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}.{EXT.get(mime, 'bin')}"
+    (folder / name).write_bytes(data)
+    try:
+        heard = transcribe_clip(f"{user.id}/review-{it.id}/{name}")
+    except (httpx.HTTPError, ValueError, KeyError):
+        raise api_error(503, "audio_unavailable", "Could not transcribe right now")
+    finally:
+        (folder / name).unlink(missing_ok=True)  # nothing kept: only the comparison matters
+    return SayOut(heard=heard, **compare(it.better, heard, it.said))
 
 
 class UsageOut(BaseModel):

@@ -417,3 +417,14 @@ input.sheet-option.on::placeholder { color: rgba(28, 28, 28, 0.6); }
 @media (max-height: 760px) {
   .due-list > .tip-row:nth-child(n + 4) { display: none; }
 }
+
+/* Estructuras: pick which weak spot to practice */
+.focus-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.focus-chip {
+  height: 38px; padding: 0 14px; border-radius: 19px; border: 0; font: 600 14px var(--body);
+  background: rgba(28, 28, 28, 0.1); color: var(--dark);
+}
+.focus-chip.on { background: var(--dark); color: var(--ink); }
+@media (max-height: 760px) {
+  .deck .card .reveal .what-text { display: none; }
+}

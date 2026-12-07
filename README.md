@@ -84,6 +84,12 @@ npm run typecheck
 Keys never reach the browser: the API mints short-lived credentials (or relays the WebRTC offer, for
 GPT-Live).
 
+Sharing your server? Only the first account (the owner) uses the keys in `.env`. Everyone else adds
+their own OpenAI / Anthropic / Gemini keys in Perfil > Tus llaves, so they never spend your credit.
+Those keys are stored encrypted (AES-256-GCM, `KEYS_SECRET` or `JWT_SECRET`) and only the last 4
+characters are ever shown. Perfil > Gastos shows each person's estimated spend; the owner also sees
+every account.
+
 ## License
 
 [MIT](LICENSE). Level lists will come from the CEFR-J profiles (free, with citation) and Octanove

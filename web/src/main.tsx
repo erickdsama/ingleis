@@ -12,6 +12,7 @@ import Tips from "./pages/Tips";
 import Drill from "./pages/Drill";
 import Situations from "./pages/Situations";
 import Keys from "./pages/Keys";
+import Spending from "./pages/Spending";
 import TipPage from "./pages/TipPage";
 import History from "./pages/History";
 import Home from "./pages/Home";
@@ -68,6 +69,7 @@ function App() {
       <Route path="/tips/:id/drill" element={<Drill />} />
       <Route path="/practicar/situaciones" element={<Situations />} />
       <Route path="/perfil/llaves" element={<Keys />} />
+      <Route path="/perfil/gastos" element={<Spending />} />
       <Route path="/sesion/:id" element={<Room />} />
       <Route path="/sesion/:id/resumen" element={<Summary />} />
       <Route path="*" element={<Navigate to="/" replace />} />

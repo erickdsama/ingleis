@@ -120,6 +120,22 @@ export default function Summary() {
     );
   }
 
+  if (ev.status === "failed" && ev.error === "no_key")
+    return (
+      <main className="screen">
+        {header(t("Falta una llave", "A key is missing"))}
+        <div className="card coral big">
+          <span className="mono">{t("Tu audio sigue guardado", "Your audio is still saved")}</span>
+          <span className="h-md">{t("Para corregirte necesito tu llave de Anthropic", "To correct you I need your Anthropic key")}</span>
+          <p>{t("Ponla en Tus llaves y luego toca Analizar otra vez. Cada análisis cuesta unos centavos de tu cuenta.", "Add it in Your keys, then tap Analyze again. Each analysis costs a few cents on your account.")}</p>
+        </div>
+        <span className="spacer" />
+        <Cta tone="white" to="/perfil/llaves">{t("Poner mi llave", "Add my key")}</Cta>
+        <Cta tone="coral" icon={null} onClick={() => void retry()}>{t("Analizar otra vez", "Analyze again")}</Cta>
+        <BottomNav />
+      </main>
+    );
+
   if (ev.status === "failed")
     return (
       <main className="screen">

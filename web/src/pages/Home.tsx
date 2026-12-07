@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type NewsItem, type PracticeSession, type StudyPlan, type Today, type UserProfile } from "../api/client";
+import { api, type NewsItem, type PracticeSession, type Setup, type StudyPlan, type Today, type UserProfile } from "../api/client";
 import { WeekCard } from "../components/plan";
 import { MicGate } from "../components/MicGate";
 import { BottomNav, Icon, Mascot, Round, Tag, C } from "../components/ui";
@@ -53,6 +53,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
   const [notice, setNotice] = useState(
     profile.ui_language === "en" && profile.ui_language_mode === "auto" && !localStorage.getItem(NOTICE_KEY),
   );
+  const [setup, setSetup] = useState<Setup | null>(null);
   const nav = useNavigate();
 
   useEffect(() => {
@@ -65,6 +66,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
       .catch(() => undefined);
     api<NewsItem[]>("/v1/news").then((n) => setHeadline(n[0] ?? null)).catch(() => undefined);
     api<PracticeSession[]>("/v1/sessions").then(setSessions).catch(() => undefined);
+    api<Setup>("/v1/setup").then(setSetup).catch(() => undefined);
   }, []);
 
   if (mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
@@ -115,6 +117,16 @@ export default function Home({ profile }: { profile: UserProfile }) {
             </button>
           </span>
         </div>
+      )}
+      {setup && !setup.voice_ready && (
+        <Link to="/perfil/llaves" className="card mustard" style={{ flexDirection: "row", alignItems: "center" }}>
+          <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span className="mono">{t("Antes de hablar", "Before you talk")}</span>
+            <span className="h-sm">{t("Pon tus llaves de API", "Add your API keys")}</span>
+            <span style={{ fontSize: 14 }}>{t("Cada quien paga lo suyo. Toma 2 minutos.", "Everyone pays their own. It takes 2 minutes.")}</span>
+          </span>
+          <Round icon="arrow" tone="dark" />
+        </Link>
       )}
 
       {paused ? (

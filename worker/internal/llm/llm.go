@@ -5,6 +5,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 )
 
 // Request is one structured-output call: the reply must be JSON matching Schema.
@@ -32,3 +33,9 @@ type Client interface {
 	Name() string
 	Complete(ctx context.Context, req Request) (*Response, error)
 }
+
+// ErrNoKey: the learner has no key for the evaluator and the server's isn't theirs to use.
+var ErrNoKey = errors.New("no_key: the learner has not added an Anthropic key")
+
+// Factory returns the client for one learner's job (their own key, or the server's for the owner).
+type Factory func(ctx context.Context, userID string) (Client, error)

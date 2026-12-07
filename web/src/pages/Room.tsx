@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, type PracticeSession } from "../api/client";
 import { BottomNav, Cta, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { t } from "../lib/i18n";
@@ -8,7 +8,7 @@ import { SessionEngine } from "../lib/sessionEngine";
 const errorText = (code: string): string | undefined =>
   ({
     mic_denied: t("Sin permiso de micrófono. Actívalo en los ajustes del navegador.", "No microphone permission. Turn it on in the browser settings."),
-    connect_failed: t("No se pudo conectar con la voz. Revisa las llaves del servidor e intenta otra vez.", "Couldn't connect the voice. Check the server keys and try again."),
+    connect_failed: t("No se pudo conectar con la voz. Revisa tus llaves en Perfil e intenta otra vez.", "Couldn't connect the voice. Check your keys in Profile and try again."),
     session_open_elsewhere: t("Esta sesión está abierta en otra pestaña o dispositivo.", "This session is open in another tab or device."),
     voice_unavailable: t("El proveedor de voz no respondió. Intenta en un momento.", "The voice provider didn't answer. Try again in a moment."),
     voice_rate_limited: t("El proveedor de voz está saturado. Intenta en un momento.", "The voice provider is busy. Try again in a moment."),
@@ -150,7 +150,17 @@ function Live({ session }: { session: PracticeSession }) {
             <span className="spacer" />
           </>
         )}
-        {s.error && <p className="error">{errorText(s.error) ?? t(`Algo falló (${s.error}).`, `Something failed (${s.error}).`)}</p>}
+        {s.error === "keys_needed" ? (
+          <Link to="/perfil/llaves" className="card coral" style={{ flexDirection: "row", alignItems: "center" }}>
+            <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="mono">{t("Falta tu llave", "Your key is missing")}</span>
+              <span style={{ fontSize: 15 }}>{t("Para hablar necesitas tu propia llave de OpenAI. Ponla en Tus llaves y vuelve.", "To talk you need your own OpenAI key. Add it in Your keys and come back.")}</span>
+            </span>
+            <Round icon="arrow" />
+          </Link>
+        ) : (
+          s.error && <p className="error">{errorText(s.error) ?? t(`Algo falló (${s.error}).`, `Something failed (${s.error}).`)}</p>
+        )}
         <div className="sticky-cta">
           <Cta tone="coral" icon="mic" onClick={() => void engine.start(s.error === "session_open_elsewhere")}>
             {paused ? t("Seguir hablando", "Keep talking") : s.error === "session_open_elsewhere" ? t("Abrirla aquí", "Open it here") : t("Empezar a hablar", "Start talking")}

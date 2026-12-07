@@ -92,6 +92,14 @@ export default function Plan() {
         <Round icon="arrow" tone="dark" />
       </Link>
 
+      <Link to="/practicar/shadowing" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span className="mono" style={{ color: C.aqua }}>Antes de cada sesión · 3 min</span>
+          <span style={{ fontSize: 15 }}>Shadowing con frases de tu foco{plan.warmup?.due_words ? ` y ${plan.warmup.due_words} palabras por repasar` : ""}.</span>
+        </span>
+        <Round icon="arrow" />
+      </Link>
+
       <div className="card surface" style={{ paddingTop: 12, paddingBottom: 4 }}>
         <span className="mono muted">Lo que mide tu meta</span>
         {g.skills.map((s) => (

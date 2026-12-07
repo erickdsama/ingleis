@@ -24,6 +24,8 @@ const DECK: Mode[] = [
     what: "Un momento real de tu trabajo: un standup, explicar un bug, pedir más tiempo.", mascot: { color: C.coral, mood: "smile" } },
   { mode: "story", title: "Cuenta una historia", tag: "4/3/2", bg: C.aqua, ink: C.bg,
     what: "Cuentas lo mismo tres veces, cada vez con menos tiempo. Ganas fluidez rápido.", mascot: { color: C.periwinkle, mood: "wow" } },
+  { mode: "shadowing", title: "Shadowing", tag: "Pronunciación", bg: C.surface, ink: C.white,
+    what: "Oyes una frase natural y la repites igual. Ves qué palabras no se entendieron, tu ritmo y tu entonación.", mascot: { color: C.aqua, mood: "oh" } },
   { mode: "free", title: "Plática libre", tag: "3 ideas", bg: C.white, ink: C.bg,
     what: "Platica de lo que quieras. Te damos 3 ideas por si no sabes por dónde empezar.", mascot: { color: C.mustard, mood: "smile" } },
   { mode: "structures", title: "Estructuras", tag: "Para ti", bg: C.mustard, ink: C.bg,
@@ -160,6 +162,8 @@ export default function Practice() {
                       ) : (
                         d.mode === "situation" ? (
                           <Cta tone="white" icon="arrow" to="/practicar/situaciones">Elegir situación</Cta>
+                        ) : d.mode === "shadowing" ? (
+                          <Cta tone="white" icon="arrow" to="/practicar/shadowing">Empezar · 5 frases</Cta>
                         ) : (
                           <Cta tone={d.bg === C.bg ? "white" : "dark"} icon="mic" disabled={busy} onClick={() => void go(d.mode)}>
                             {busy ? "Preparando…" : `Empezar · ${minutes} min`}

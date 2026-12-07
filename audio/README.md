@@ -43,3 +43,15 @@ timeline. File keys are relative to `STORAGE_DIR` and may not escape it.
 Response: `duration_ms`, `words[] {text,start_ms,end_ms,prob}`, `segments[] {text,start_ms,end_ms}`,
 `metrics {speaking_ms, words, wpm, long_pauses[], fillers{}, filler_total, filler_per_min}`,
 `waveform` (one 0-255 peak per 100 ms), `transcriber`.
+
+`POST /v1/pronounce` (shadowing and pronunciation)
+
+```json
+{"file": "<user>/shadow/<id>.webm", "language": "en"}
+```
+
+One short recording (first 20 s). Returns `words` (text, start/end ms, Whisper confidence
+`prob`), transcribed **without any prompt** so a word that didn't sound right comes out as what
+it sounded like instead of being "guessed" from context, plus `pitch_hz` (F0 every `hop_ms` = 10
+ms, 0 when unvoiced; YIN, see `src/pitch.rs`). The API compares this with the model voice's own
+analysis (`api/app/pronounce.py`).

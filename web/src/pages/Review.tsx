@@ -11,6 +11,11 @@ const PEEK = [C.mustard, C.coral];
 /** The review deck as a pile: the current fix big on top, the next two peeking below. Say the
  * better version out loud, then grade yourself; missed cards come back in a few minutes, the
  * rest after 1, 3, 7, 16 and 35 days. */
+/** What a card is about: its skill, or "Pronunciación" for words from shadowing. */
+function kindLabel(it: { skill_name: string | null; category: string }) {
+  return it.skill_name ?? (it.category === "pronunciation" ? "Pronunciación" : it.category);
+}
+
 export default function Review() {
   const [deck, setDeck] = useState<ReviewDeck | null>(null);
   const [queue, setQueue] = useState<ReviewItem[]>([]);
@@ -122,7 +127,7 @@ export default function Review() {
             <div key={q.id} className="tip-row" style={{ background: k < 3 ? [C.aqua, C.mustard, C.periwinkle][k] : C.surface, color: k === 2 || k >= 3 ? C.white : C.bg }}>
               <span style={{ minWidth: 0 }}>
                 <span className="name clamp1" style={{ fontSize: 19, display: "block" }}>{q.better}</span>
-                <span className="mono" style={{ fontSize: 10.5, opacity: 0.75 }}>{q.skill_name ?? q.category}</span>
+                <span className="mono" style={{ fontSize: 10.5, opacity: 0.75 }}>{kindLabel(q)}</span>
               </span>
               <span className="mono" style={{ flex: "none", fontSize: 11 }}>{q.step === 0 ? "Nuevo" : `Día ${[1, 3, 7, 16, 35][Math.min(q.step, 5) - 1]}`}</span>
             </div>
@@ -146,8 +151,12 @@ export default function Review() {
       <div style={{ display: "flex", flexDirection: "column", flex: "1 1 auto" }}>
         <div className="card aqua big" style={{ gap: 14, flex: "1 1 auto", position: "relative", zIndex: 3 }}>
           <span className="row between">
-            <span className="mono">{done + 1} · {it.skill_name ?? it.category}</span>
-            {tipFor(it.skill_key) ? (
+            <span className="mono">{done + 1} · {kindLabel(it)}</span>
+            {it.category === "pronunciation" ? (
+              <Link to={`/practicar/shadowing?item=r-${it.id}`} className="mono" style={{ background: C.bg, color: C.white, borderRadius: 14, padding: "6px 10px", textTransform: "none" }}>
+                Oír el modelo
+              </Link>
+            ) : tipFor(it.skill_key) ? (
               <Link to={`/tips/${tipFor(it.skill_key)!.id}`} className="mono" style={{ background: C.bg, color: C.white, borderRadius: 14, padding: "6px 10px", textTransform: "none" }}>
                 Ver la regla
               </Link>
@@ -158,8 +167,17 @@ export default function Review() {
           <div style={{ background: "rgba(28,28,28,0.08)", borderRadius: 20, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
             {it.has_audio && <PlayOwn key={it.id} itemId={it.id} />}
             <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-              <span className="mono" style={{ fontSize: 11 }}>Dijiste</span>
-              <p style={{ textDecoration: "line-through", opacity: 0.6, fontSize: 15 }}>{it.said}</p>
+              {it.category === "pronunciation" ? (
+                <>
+                  <span className="mono" style={{ fontSize: 11 }}>No se entendió</span>
+                  <p style={{ fontSize: 15 }}><b>{it.said}</b></p>
+                </>
+              ) : (
+                <>
+                  <span className="mono" style={{ fontSize: 11 }}>Dijiste</span>
+                  <p style={{ textDecoration: "line-through", opacity: 0.6, fontSize: 15 }}>{it.said}</p>
+                </>
+              )}
             </span>
           </div>
           <span className="mono">Mejor</span>
@@ -209,7 +227,7 @@ export default function Review() {
           <div key={n.id} className="card peek" style={{ background: PEEK[i], marginTop: -26, paddingTop: 36, borderRadius: "0 0 26px 26px", zIndex: 2 - i }}>
             <span className="row between">
               <span className="h-sm" style={{ fontSize: 20 }}>{done + 2 + i} · {n.better.length > 28 ? n.better.slice(0, 28) + "…" : n.better}</span>
-              <span className="mono">{n.skill_name ?? n.category}</span>
+              <span className="mono">{kindLabel(n)}</span>
             </span>
           </div>
         ))}

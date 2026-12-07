@@ -118,6 +118,20 @@ export default function Home({ profile }: { profile: UserProfile }) {
 
       {plan && <WeekCard plan={plan} />}
 
+      <Link to="/practicar/shadowing" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span className="mono" style={{ color: C.aqua }}>Calentamiento · 3 min</span>
+          <span className="h-sm">Shadowing: oye y repite</span>
+        </span>
+        {plan?.warmup?.due_words ? (
+          <Tag dot={C.coral}>{plan.warmup.due_words} {plan.warmup.due_words === 1 ? "palabra" : "palabras"}</Tag>
+        ) : plan?.warmup?.today ? (
+          <Tag dot={C.aqua}>Hecho hoy</Tag>
+        ) : (
+          <Tag dot={C.aqua}>5 frases</Tag>
+        )}
+      </Link>
+
       <div className="grid2">
         <Link to="/repaso" className="card mustard tile">
           <span className="row between" style={{ alignItems: "flex-start" }}>
@@ -159,7 +173,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
           <span className="mono muted">Por tu cuenta · 15 a 45 min</span>
           <span className="h-sm">Elegir otra práctica</span>
         </span>
-        <Tag dot={C.coral}>5 modos</Tag>
+        <Tag dot={C.coral}>6 modos</Tag>
       </Link>
 
       <Link to="/tips" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>

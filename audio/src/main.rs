@@ -5,6 +5,7 @@
 
 mod decode;
 mod metrics;
+mod pitch;
 mod transcribe;
 
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
@@ -164,6 +165,64 @@ fn wav(samples: &[f32]) -> Vec<u8> {
     out
 }
 
+#[derive(Deserialize)]
+pub struct PronounceRequest {
+    /// Storage key of one short recording (a sentence, up to ~20 s).
+    pub file: String,
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+#[derive(Serialize)]
+pub struct PronounceResponse {
+    pub duration_ms: u64,
+    /// Transcribed without any prompt, so unclear words come out as what they sounded like.
+    pub words: Vec<metrics::Word>,
+    /// F0 in Hz every `hop_ms`, 0 where unvoiced.
+    pub pitch_hz: Vec<f32>,
+    pub hop_ms: u64,
+    pub transcriber: String,
+}
+
+const MAX_PRONOUNCE_MS: u64 = 20_000;
+
+/// One sentence for shadowing / pronunciation: words with confidence and timings, plus the pitch
+/// track. The API compares it with the model sentence (and the model audio's own analysis).
+async fn pronounce(
+    State(st): State<AppState>,
+    Json(req): Json<PronounceRequest>,
+) -> Result<Json<PronounceResponse>, ApiError> {
+    if req.language != "es" && req.language != "en" {
+        return Err(ApiError(StatusCode::UNPROCESSABLE_ENTITY, "bad_language".into(), req.language));
+    }
+    tokio::task::spawn_blocking(move || run_pronounce(&st, req))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "panic".into(), e.to_string()))?
+        .map(Json)
+}
+
+fn run_pronounce(st: &AppState, req: PronounceRequest) -> Result<PronounceResponse, ApiError> {
+    let path = safe_join(&st.storage_dir, &req.file)
+        .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), req.file.clone()))?;
+    let media = std::fs::read(&path)
+        .map_err(|e| ApiError(StatusCode::NOT_FOUND, "missing_file".into(), format!("{}: {e}", req.file)))?;
+    let samples = decode::to_pcm16k(&media)
+        .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
+    let samples = slice_ms(&samples, 0, MAX_PRONOUNCE_MS);
+    let (words, _) = st
+        .transcriber
+        .transcribe_prompted(samples, &req.language, None)
+        .map_err(|e| ApiError(StatusCode::SERVICE_UNAVAILABLE, "transcribe_failed".into(), e.to_string()))?;
+    let pitch_hz = pitch::track(samples).into_iter().map(|v| (v * 10.0).round() / 10.0).collect();
+    Ok(PronounceResponse {
+        duration_ms: samples.len() as u64 * 1000 / decode::SAMPLE_RATE as u64,
+        words,
+        pitch_hz,
+        hop_ms: pitch::HOP_MS,
+        transcriber: st.transcriber.name().to_string(),
+    })
+}
+
 fn run_analysis(st: &AppState, req: AnalyzeRequest) -> Result<AnalyzeResponse, ApiError> {
     let mut words = Vec::new();
     let mut segments = Vec::new();
@@ -238,6 +297,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/health", get(health))
         .route("/v1/analyze", post(analyze))
         .route("/v1/clip", post(clip))
+        .route("/v1/pronounce", post(pronounce))
         .with_state(state);
     let addr: SocketAddr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8090".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;

@@ -39,6 +39,8 @@ type EvaluateWorker struct {
 	Pool  *pgxpool.Pool
 	Audio *audio.Client
 	LLM   llm.Client
+	// Clients picks the client per learner (own key). Nil: always LLM.
+	Clients llm.Factory
 	// Model name recorded with the evaluation (the client may serve a fallback; usage has the real one).
 	Model string
 	// CheapModel is used for jobs flagged cheap (monthly budget reached). Empty: always Model.
@@ -47,7 +49,9 @@ type EvaluateWorker struct {
 
 // River's default job timeout is 1 minute; Whisper on a long session plus one Claude call takes
 // several, so the job was cancelled mid-request ("context deadline exceeded") and never finished.
-func (w *EvaluateWorker) Timeout(*river.Job[EvaluateSessionArgs]) time.Duration { return 15 * time.Minute }
+func (w *EvaluateWorker) Timeout(*river.Job[EvaluateSessionArgs]) time.Duration {
+	return 15 * time.Minute
+}
 
 type sessionCtx struct {
 	ID, UserID, Status, Mode string
@@ -114,6 +118,13 @@ func (w *EvaluateWorker) Work(ctx context.Context, job *river.Job[EvaluateSessio
 		model = w.CheapModel
 	}
 	err := w.evaluate(ctx, job.Args.SessionID, job.Attempt, model)
+	if errors.Is(err, llm.ErrNoKey) {
+		// Retrying won't help: fail now so the summary asks for a key ("Analizar otra vez" after).
+		if ferr := w.markFailed(ctx, job.Args.SessionID, err); ferr != nil {
+			return errors.Join(err, ferr)
+		}
+		return river.JobCancel(err)
+	}
 	if err != nil && job.Attempt >= job.MaxAttempts {
 		// Last attempt: show the failure (the learner can retry; the audio is kept).
 		if ferr := w.markFailed(ctx, job.Args.SessionID, err); ferr != nil {
@@ -168,9 +179,15 @@ func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt
 	if err != nil {
 		return err
 	}
+	client := w.LLM
+	if w.Clients != nil {
+		if client, err = w.Clients(ctx, s.UserID); err != nil {
+			return err
+		}
+	}
 	turnTimes, quotes := learnerTurns(tr.Turns)
 	cctx := llm.WithHints(ctx, llm.Hints{TurnTimes: turnTimes, Quotes: quotes})
-	resp, err := w.LLM.Complete(cctx, llm.Request{
+	resp, err := client.Complete(cctx, llm.Request{
 		System: systemPrompt,
 		User:   BuildUserPrompt(s, tr.Turns, res.Metrics, skillKeys),
 		Schema: ContentSchema(skillKeys),

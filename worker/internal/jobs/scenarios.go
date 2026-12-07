@@ -28,6 +28,8 @@ type PlanScenariosWorker struct {
 	river.WorkerDefaults[PlanScenariosArgs]
 	Pool *pgxpool.Pool
 	LLM  llm.Client
+	// Clients picks the client per learner (own key). Nil: always LLM.
+	Clients llm.Factory
 	// Model for this job: writing scenes doesn't need the evaluation model.
 	Model string
 }
@@ -154,10 +156,19 @@ func SanitizeScenarios(in []Scenario, skills []string) []Scenario {
 }
 
 func (w *PlanScenariosWorker) Work(ctx context.Context, job *river.Job[PlanScenariosArgs]) error {
-	if w.LLM.Name() == "fake" {
+	uid := job.Args.UserID
+	client := w.LLM
+	if w.Clients != nil {
+		var err error
+		if client, err = w.Clients(ctx, uid); errors.Is(err, llm.ErrNoKey) {
+			return nil // no key of their own: the fixed list is used
+		} else if err != nil {
+			return err
+		}
+	}
+	if client.Name() == "fake" {
 		return nil // nothing to write them with; the API falls back to the fixed list
 	}
-	uid := job.Args.UserID
 	l, err := w.load(ctx, uid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // account deleted meanwhile
@@ -173,7 +184,7 @@ func (w *PlanScenariosWorker) Work(ctx context.Context, job *river.Job[PlanScena
 	if err != nil {
 		return err
 	}
-	resp, err := w.LLM.Complete(ctx, llm.Request{System: scenarioSystem, User: BuildScenarioPrompt(l, skills), Schema: ScenarioSchema(skills), Model: w.Model})
+	resp, err := client.Complete(ctx, llm.Request{System: scenarioSystem, User: BuildScenarioPrompt(l, skills), Schema: ScenarioSchema(skills), Model: w.Model})
 	if resp != nil {
 		if uerr := recordUserLLMUsage(ctx, w.Pool, uid, resp.Usage); uerr != nil {
 			return errors.Join(err, uerr)

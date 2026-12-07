@@ -1,67 +1,126 @@
 import { useEffect, useState } from "react";
-import { api, type Usage } from "../api/client";
-import { BottomNav, C, Mascot, Tag, TopTitle } from "../components/ui";
+import { ApiError, api, type Setup } from "../api/client";
+import { BottomNav, C, Cta, Mascot, Tag, TopTitle } from "../components/ui";
 
-type Setup = {
-  keys: { id: string; name: string; env: string; use: string; ok: boolean }[];
-  voice: { id: string; label: string };
-  monthly_budget_usd: number;
+type Key = Setup["keys"][number];
+
+const ERR: Record<string, string> = {
+  key_rejected: "El proveedor dijo que esa llave no sirve. Revisa que la copiaste completa.",
+  key_invalid: "Las llaves no llevan espacios.",
 };
 
-const VOICE_OF: Record<string, string> = { openai: "gpt_live", gemini: "gemini_live" };
+function status(k: Key) {
+  if (k.source === "own") return { dot: C.aqua, label: `Tuya · ····${k.last4}` };
+  if (k.source === "server") return { dot: C.periwinkle, label: "Del servidor" };
+  if (k.broken) return { dot: C.coral, label: "Vuelve a ponerla" };
+  return { dot: C.coral, label: k.id === "gemini" ? "Opcional" : "Falta" };
+}
 
-/** Which API keys this server has. Ingleis is self-hosted: keys live in the server's .env and
- * never pass through the browser, so this screen shows status and how to add one. */
+/** Each learner brings their own API keys, so nobody spends someone else's credit. They are
+ * saved encrypted on the server and never come back to the browser (only the last 4). */
 export default function Keys() {
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [usage, setUsage] = useState<Usage | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     api<Setup>("/v1/setup").then(setSetup).catch(() => undefined);
-    api<Usage>("/v1/usage").then(setUsage).catch(() => undefined);
   }, []);
+
+  const toggle = (id: string) => {
+    setOpen(open === id ? null : id);
+    setValue("");
+    setError(null);
+  };
+
+  const save = async (id: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setSetup(await api<Setup>(`/v1/keys/${id}`, { method: "PUT", json: { key: value.trim() } }));
+      setOpen(null);
+      setValue("");
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : "network";
+      setError(ERR[code] ?? "No se guardó. Intenta otra vez.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    setSetup(await api<Setup>(`/v1/keys/${id}`, { method: "DELETE" }));
+    setOpen(null);
+  };
 
   return (
     <main className="screen">
       <TopTitle title="Tus llaves" />
       <div className="card aqua" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono">Código abierto · tú pagas las APIs</span>
-          <p style={{ fontSize: 14 }}>Las llaves viven en tu servidor, nunca en el navegador. Uso típico: $20 a $40 al mes.</p>
+          <span className="mono">Tú pagas lo que usas</span>
+          <p style={{ fontSize: 14 }}>
+            {setup?.server_keys
+              ? "Eres el dueño: si no pones una llave tuya, uso las del servidor."
+              : "Pon tus propias llaves. Se guardan cifradas y nadie más las ve. Uso típico: $20 a $40 al mes."}
+          </p>
         </span>
         <Mascot color={C.mustard} size={60} mood="smile" />
       </div>
-      {setup?.keys.map((k) => (
-        <div key={k.id} className="card surface" style={{ gap: 6 }}>
-          <span className="row between">
-            <span className="h-sm">{k.name}</span>
-            <Tag dot={k.ok ? C.aqua : C.coral}>{k.ok ? "Conectada" : "Falta"}</Tag>
-          </span>
-          <span className="muted" style={{ fontSize: 14 }}>
-            {k.use}
-            {VOICE_OF[k.id] && setup.voice.id === VOICE_OF[k.id] ? " · la que usas ahora" : ""}
-          </span>
-          {!k.ok && (
-            <code className="mono" style={{ background: "#1f1f1f", borderRadius: 12, padding: "10px 12px", textTransform: "none", fontSize: 12 }}>
-              {k.env}=… en el archivo .env
-            </code>
-          )}
-        </div>
-      ))}
-      {setup && setup.voice.id === "fake" && (
-        <p className="lead">Sin llave de voz, tu compañero usa la voz del navegador para que pruebes el flujo.</p>
+      {setup && !setup.voice_ready && (
+        <p className="error">Sin llave de voz no puedes practicar todavía. Empieza por OpenAI.</p>
       )}
-      {setup && (
-        <div className="card mustard" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="mono">Tope mensual</span>
-            <span className="big-num" style={{ fontSize: 40 }}>${setup.monthly_budget_usd.toFixed(0)}</span>
-          </span>
-          <span style={{ fontSize: 13, flex: 1, textAlign: "right" }}>
-            {usage ? `Llevas $${usage.month_usd.toFixed(2)}. ` : ""}Cerca del tope cambio a una voz más barata.
-          </span>
-        </div>
-      )}
-      <p className="lead" style={{ fontSize: 13 }}>Para cambiar una llave, edita el .env del servidor y reinicia con docker compose up -d.</p>
+      {setup?.keys.map((k) => {
+        const st = status(k);
+        const editing = open === k.id;
+        return (
+          <div key={k.id} className="card surface" style={{ gap: 8 }}>
+            <button className="row between" onClick={() => toggle(k.id)} style={{ background: "none", border: 0, padding: 0, color: "inherit", width: "100%" }}>
+              <span className="h-sm">{k.name}</span>
+              <Tag dot={st.dot}>{st.label}</Tag>
+            </button>
+            <span className="muted" style={{ fontSize: 14 }}>
+              {k.use}
+              {k.source !== "none" && setup.voice.id !== "none" && ((k.id === "openai" && setup.voice.id !== "gemini_live") || (k.id === "gemini" && setup.voice.id === "gemini_live"))
+                ? " · la que usas ahora"
+                : ""}
+            </span>
+            {editing ? (
+              <>
+                <label className="field" style={{ background: "#1f1f1f" }}>
+                  <span className="mono muted">Pega tu llave · empieza con {k.hint}</span>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                    placeholder={`${k.hint}…`}
+                    autoFocus
+                  />
+                </label>
+                {error && <p className="error">{error}</p>}
+                <Cta tone="white" icon="check" onClick={() => void save(k.id)} disabled={busy || value.trim().length < 10}>
+                  {busy ? "Revisando…" : "Guardar"}
+                </Cta>
+                <span className="row between">
+                  <a href={k.url} target="_blank" rel="noreferrer" className="mono" style={{ color: C.aqua }}>Sacar una llave →</a>
+                  {k.source === "own" && (
+                    <button className="mono" onClick={() => void remove(k.id)} style={{ background: "none", border: 0, color: C.coral }}>Quitar ×</button>
+                  )}
+                </span>
+              </>
+            ) : (
+              <button className="mono" onClick={() => toggle(k.id)} style={{ background: "none", border: 0, padding: 0, color: C.aqua, textAlign: "left" }}>
+                {k.source === "own" ? "Cambiar →" : "Poner la mía →"}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <p className="lead" style={{ fontSize: 13 }}>Antes de guardar, le pregunto al proveedor si la llave funciona. Solo se usa para tus sesiones.</p>
       <span className="spacer" />
       <BottomNav />
     </main>

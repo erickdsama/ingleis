@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type NewsItem, type PracticeSession, type StudyPlan, type Today, type UserProfile } from "../api/client";
+import { api, type NewsItem, type PracticeSession, type Setup, type StudyPlan, type Today, type UserProfile } from "../api/client";
 import { WeekCard } from "../components/plan";
 import { MicGate } from "../components/MicGate";
 import { BottomNav, Icon, Mascot, Round, Tag, C } from "../components/ui";
@@ -45,6 +45,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [plan, setPlan] = useState<StudyPlan | null>(null);
   const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState<Setup | null>(null);
   const nav = useNavigate();
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
       .catch(() => undefined);
     api<NewsItem[]>("/v1/news").then((n) => setHeadline(n[0] ?? null)).catch(() => undefined);
     api<PracticeSession[]>("/v1/sessions").then(setSessions).catch(() => undefined);
+    api<Setup>("/v1/setup").then(setSetup).catch(() => undefined);
   }, []);
 
   if (mic.state !== "granted") return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
@@ -87,6 +89,17 @@ export default function Home({ profile }: { profile: UserProfile }) {
         <span className="grow" style={{ fontSize: 16 }}>¡Hola!</span>
         {profile.level_declared && <Tag dot={C.aqua}>Nivel {profile.level_declared}</Tag>}
       </div>
+
+      {setup && !setup.voice_ready && (
+        <Link to="/perfil/llaves" className="card mustard" style={{ flexDirection: "row", alignItems: "center" }}>
+          <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span className="mono">Antes de hablar</span>
+            <span className="h-sm">Pon tus llaves de API</span>
+            <span style={{ fontSize: 14 }}>Cada quien paga lo suyo. Toma 2 minutos.</span>
+          </span>
+          <Round icon="arrow" tone="dark" />
+        </Link>
+      )}
 
       {paused ? (
         <Link to={`/sesion/${paused.id}`} className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>

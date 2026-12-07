@@ -112,6 +112,22 @@ export default function Summary() {
     );
   }
 
+  if (ev.status === "failed" && ev.error === "no_key")
+    return (
+      <main className="screen">
+        {header("Falta una llave")}
+        <div className="card coral big">
+          <span className="mono">Tu audio sigue guardado</span>
+          <span className="h-md">Para corregirte necesito tu llave de Anthropic</span>
+          <p>Ponla en Tus llaves y luego toca Analizar otra vez. Cada análisis cuesta unos centavos de tu cuenta.</p>
+        </div>
+        <span className="spacer" />
+        <Cta tone="white" to="/perfil/llaves">Poner mi llave</Cta>
+        <Cta tone="coral" icon={null} onClick={() => void retry()}>Analizar otra vez</Cta>
+        <BottomNav />
+      </main>
+    );
+
   if (ev.status === "failed")
     return (
       <main className="screen">

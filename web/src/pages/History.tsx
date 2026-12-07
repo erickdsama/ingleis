@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type PracticeSession, type Progress, type Skill } from "../api/client";
+import { api, type PracticeSession, type Progress, type Skill, type StudyPlan } from "../api/client";
 import { BottomNav, Mascot, Tag, TopTitle, C } from "../components/ui";
 
 const MODE_NAMES: Record<string, string> = {
@@ -11,6 +11,7 @@ const MODE_NAMES: Record<string, string> = {
   structures: "Estructuras",
   story: "Historia 4/3/2",
   free: "Plática libre",
+  check: "Chequeo de la semana",
 };
 const COLORS = [C.coral, C.aqua, C.mustard, C.periwinkle];
 const DONE = new Set(["finished", "evaluating", "evaluated", "failed"]);
@@ -21,11 +22,13 @@ export default function History() {
   const [error, setError] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
 
   useEffect(() => {
     api<PracticeSession[]>("/v1/sessions").then(setItems).catch(() => setError(true));
     api<Progress>("/v1/progress").then(setProgress).catch(() => undefined);
     api<Skill[]>("/v1/skills").then(setSkills).catch(() => undefined);
+    api<StudyPlan>("/v1/plan").then(setPlan).catch(() => undefined);
   }, []);
   const working = skills.filter((k) => k.score !== null).sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).slice(0, 2);
 
@@ -47,6 +50,7 @@ export default function History() {
           <span>minutos hablando tú</span>
         </div>
       </div>
+      <WeekTrend plan={plan} />
       {working.length > 0 && (
         <div className="card surface">
           <span className="row between">
@@ -111,5 +115,34 @@ export default function History() {
       <span className="spacer" />
       <BottomNav />
     </main>
+  );
+}
+
+/** Week by week: filler words and speed, the two numbers the cycle goal tracks besides skills. */
+function WeekTrend({ plan }: { plan: StudyPlan | null }) {
+  if (!plan?.ready) return null;
+  const weeks = (plan.history ?? []).filter((w) => w.filler_per_min !== undefined || w.wpm !== undefined).slice(-4);
+  const maxF = Math.max(4, ...weeks.map((w) => w.filler_per_min ?? 0));
+  return (
+    <Link to="/plan" className="card surface" style={{ gap: 10 }}>
+      <span className="row between">
+        <span className="mono muted">Semana a semana</span>
+        <span className="mono" style={{ color: C.aqua }}>Tu plan →</span>
+      </span>
+      {weeks.length === 0 ? (
+        <span style={{ fontSize: 14, color: C.muted }}>Tus muletillas y tu fluidez por semana aparecen después de tus primeras sesiones analizadas.</span>
+      ) : (
+        weeks.map((w) => (
+          <span key={`${w.index}-${w.focus}`} style={{ display: "grid", gridTemplateColumns: "54px 1fr 72px", gap: 10, alignItems: "center" }}>
+            <span className="mono muted">Sem {w.index}</span>
+            <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
+              <span style={{ display: "block", height: "100%", width: `${((w.filler_per_min ?? 0) / maxF) * 100}%`, background: C.coral }} />
+            </span>
+            <span className="mono" style={{ textAlign: "right", textTransform: "none" }}>{w.wpm !== undefined ? `${Math.round(w.wpm)} p/min` : "—"}</span>
+          </span>
+        ))
+      )}
+      {weeks.length > 0 && <span className="mono muted" style={{ fontSize: 11, textTransform: "none" }}>Barra: muletillas por minuto (menos es mejor) · derecha: palabras por minuto</span>}
+    </Link>
   );
 }

@@ -6,6 +6,7 @@ import { api, type UserProfile } from "./api/client";
 import { auth } from "./lib/auth";
 import Skills from "./pages/Skills";
 import SkillDetail from "./pages/SkillDetail";
+import Plan from "./pages/Plan";
 import Tips from "./pages/Tips";
 import Drill from "./pages/Drill";
 import Situations from "./pages/Situations";
@@ -51,6 +52,7 @@ function App() {
       <Route path="/historial" element={<History />} />
       <Route path="/habilidades" element={<Skills />} />
       <Route path="/habilidades/:key" element={<SkillDetail />} />
+      <Route path="/plan" element={<Plan />} />
       <Route path="/tips" element={<Tips />} />
       <Route path="/tips/:id" element={<TipPage />} />
       <Route path="/tips/:id/drill" element={<Drill />} />

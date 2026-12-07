@@ -77,6 +77,8 @@ def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random |
         return {"title": "Plática libre", "topics": "; ".join(topics), "topic_list": topics}
     if mode == "diagnostic":
         return {"title": "Plática de diagnóstico"}
+    if mode == "check":
+        return {"title": "Chequeo de la semana"}
     s = r.choice(SITUATIONS)
     return {"title": s["title"], "scenario": s["scenario"].format(role=role)}
 

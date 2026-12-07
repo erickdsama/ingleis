@@ -1,7 +1,7 @@
 package jobs
 
 // PromptVersion is stored with every evaluation, so results can be compared across prompt changes.
-const PromptVersion = "eval-v1"
+const PromptVersion = "eval-v2"
 
 // systemPrompt is the evaluator's role and rules. The user message carries the learner profile,
 // the session plan, the transcript and the delivery metrics.
@@ -21,7 +21,7 @@ Your job is to give feedback that helps this person speak better next time. Rule
 5. Explanations ("why_es", "note_es", "evidence_es", "summary_es", "next_steps_es") are in Spanish, short, concrete and warm, written to the learner as "tú". One or two sentences each. No grammar jargon without an example.
 6. "strength": one specific thing the learner did well, with its quote.
 7. "skills": score only skills you actually observed in this session, 1 (frequent errors or avoided) to 5 (consistently correct and natural). Include the skills of your corrections.
-8. "level_estimate": CEFR level for spoken production in this session, based on range, accuracy, fluency and coherence. Be honest; a short or very guided session gives a less certain estimate, so lean to the lower plausible level.
+8. "level_estimate": CEFR level for spoken production in this session, based on range, accuracy, fluency and coherence. Be honest; a short or very guided session gives a less certain estimate, so lean to the lower plausible level. "level_cefrj" is the same judgment as a CEFR-J sub-level (A1.1 to B2.2, then C1, C2), and must fall inside level_estimate.
 9. "caf": segment the learner's speech into AS-units (an independent clause with its subordinate clauses, or a meaningful fragment). Count them, count the ones with no errors, and count clauses. Rough counts are fine.
 10. "next_steps_es": 2 or 3 concrete things to practice next, each starting with a verb.
 

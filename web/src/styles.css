@@ -384,6 +384,7 @@ th { font-family: var(--mono); font-size: 10px; text-transform: uppercase; lette
 }
 .headline.on { border-color: var(--dark); background: rgba(255, 255, 255, 0.55); }
 .headline-title { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* Short screens: the next cards in the review pile give way to the answer buttons. */
 @media (max-height: 760px) { .card.peek { display: none; } }

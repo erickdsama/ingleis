@@ -105,7 +105,53 @@ export interface UserProfile {
   interests: string[];
   ui_language: string;
   daily_minutes: number;
+  sessions_per_week: number;
   onboarded: boolean;
+}
+
+export interface PlanSlot {
+  mode: string;
+  label: string;
+  status: "done" | "next" | "pending";
+}
+
+export interface Range {
+  start: number | null;
+  now: number | null;
+  target: number | null;
+}
+
+export interface WeekNumbers {
+  index: number;
+  focus: string | null;
+  focus_name: string | null;
+  sessions: number;
+  closed: boolean;
+  wpm?: number;
+  filler_per_min?: number;
+  words_per_unit?: number;
+}
+
+/** GET /v1/plan: the study plan (4-week cycle with a goal, this week's focus and sessions). */
+export interface StudyPlan {
+  ready: boolean;
+  cycle?: {
+    number: number;
+    start_level: string;
+    target_level: string;
+    week: number;
+    weeks: number;
+    goal: {
+      progress: number;
+      met: boolean;
+      skills: { key: string; name: string; score: number | null; part: number }[];
+      fillers: Range & { part: number | null };
+      fluency: { wpm: Range; words_per_unit: Range; part: number | null };
+    };
+  };
+  week?: { index: number; focus: string | null; focus_name: string | null; slots: PlanSlot[]; done: number; total: number };
+  difficulty?: { value: number; label: string };
+  history?: WeekNumbers[];
 }
 
 export interface Today {

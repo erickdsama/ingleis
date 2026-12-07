@@ -1,22 +1,19 @@
 """Decides what "Sesión de hoy" proposes.
 
 1. The 5-minute diagnostic until one is done.
-2. A drill on the weakest grammar skill that has one (from the evaluator's skill scores), unless
-   the last session already was a drill: alternating keeps practice varied.
-3. Otherwise a work situation built from the profile.
+2. Then the study plan: the next session of the week (app/study_plan.py).
 Due reviews are counted on top; the home screen offers them before the session.
 """
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import catalog, scenarios
-from .models import PersonalScenario, PracticeSession, Profile, ReviewItem, Skill, SkillScore
-from .personal import plan_from
+from . import study_plan
+from .models import PracticeSession, Profile, ReviewItem
 from .schemas import TodayOut
+from .skills import BY_KEY
 from .session_state import now
 
-WEAK_SCORE = 65
 DONE = ["finished", "evaluating", "evaluated", "failed"]
 
 
@@ -46,56 +43,24 @@ def today(db: Session, profile: Profile) -> TodayOut:
             reviews=reviews,
         )
 
-    last_mode = db.scalar(
-        select(PracticeSession.mode)
-        .where(PracticeSession.user_id == profile.user_id, PracticeSession.status.in_(DONE))
-        .order_by(PracticeSession.created_at.desc())
-        .limit(1)
-    )
-    if last_mode != "structures":
-        weak = db.execute(
-            select(SkillScore.skill_key, SkillScore.score, Skill.name_es)
-            .join(Skill, Skill.key == SkillScore.skill_key)
-            .where(
-                SkillScore.user_id == profile.user_id,
-                SkillScore.score < WEAK_SCORE,
-                SkillScore.skill_key.in_(scenarios.STRUCTURE_IDS),
-            )
-            .order_by(SkillScore.score)
-            .limit(1)
-        ).first()
-        if weak:
-            plan = scenarios.plan_for("structures", role=profile.role or "professional", interests=profile.interests or [], structure=weak.skill_key)
-            return TodayOut(
-                mode="structures",
-                minutes=profile.daily_minutes,
-                title=weak.name_es,
-                detail=f"Tu punto más débil ahora. Una plática donde lo vas a necesitar mucho ({plan['structure']}).",
-                reviews=reviews,
-                plan=plan,
-            )
-
-    mine = db.scalars(
-        select(PersonalScenario)
-        .where(PersonalScenario.user_id == profile.user_id, PersonalScenario.used_at.is_(None))
-        .order_by(PersonalScenario.created_at.desc())
-        .limit(1)
-    ).first()
-    if mine:
-        return TodayOut(
-            mode="situation",
-            minutes=profile.daily_minutes,
-            title=mine.title,
-            detail=f"Escrita para ti: {mine.who_es}.",
-            reviews=reviews,
-            plan=plan_from(mine),
-        )
-
-    goal = next((g["label"].lower() for g in catalog.GOALS if g["id"] == profile.goal), profile.goal_detail or "tu trabajo")
-    return TodayOut(
-        mode="situation",
-        minutes=profile.daily_minutes,
-        title="Situación de trabajo",
-        detail=f"Un role-play de {goal} como {profile.role or 'profesional'}.",
-        reviews=reviews,
-    )
+    # After the diagnostic, the study plan decides: the week's next session (see study_plan.py).
+    cycle, week, st = study_plan.current(db, profile)
+    mode, slot = study_plan.next_mode(db, st)
+    plan = study_plan.slot_plan(db, profile, week, mode)
+    plan = {**plan, "week_id": str(week.id), **({"plan_slot": slot} if slot is not None else {})}
+    focus = BY_KEY.get(week.focus or "", {}).get("name_es")
+    minutes = 5 if mode == "check" else max(profile.daily_minutes, 12) if mode == "story" else profile.daily_minutes
+    title = str(plan.get("title") or study_plan.SLOT_LABEL[mode])
+    if mode == "check":
+        detail = f"Cierra la semana {week.index}. 5 minutos para medir cómo vas y elegir el foco de la siguiente."
+    elif mode == "structures":
+        detail = "El foco de tu semana. Una plática donde lo vas a necesitar mucho."
+    elif mode == "story" and study_plan.fillers_high(db, profile.user_id):
+        detail = "Se colaron muchas muletillas la última vez: contar la misma historia 3 veces te da fluidez."
+    elif focus:
+        detail = f"Con el foco de la semana: {focus}."
+    else:
+        detail = study_plan.SLOT_LABEL[mode]
+    if plan.get("personal_id"):
+        detail = "Escrita para ti. " + detail
+    return TodayOut(mode=mode, minutes=minutes, title=title, detail=detail, reviews=reviews, plan=plan)

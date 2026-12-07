@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingleis: habla inglés, mucho</title>
+<meta name="claude:search" content="Página de producto de una app de código abierto para practicar inglés hablando con una voz natural. Una esfera de voz en 3D con tarjetas de colores flotando, capturas reales de la app, cómo funciona cada sesión, cuánto cuesta con tus propias llaves de API y cómo instalarla con un solo comando de Docker. Estilo oscuro con tarjetas coral, mostaza, aqua y violeta.">
+<meta name="description" content="App de código abierto para practicar inglés hablando con una voz natural. Te corrige sin interrumpir, arma tu plan semanal y se adapta a tu trabajo. Corre en tu computadora con tus propias llaves.">
+<meta property="og:title" content="Ingleis: habla inglés, mucho">
+<meta property="og:description" content="Practica inglés hablando con una voz natural. Código abierto, corre en tu computadora.">
+<meta property="og:image" content="https://erickdsama.github.io/ingleis/img/og.png">
+<link rel="icon" href="img/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the app talking about itself in Spanish: short, warm, concrete, no hype
+   IDEA: the voice room: the partner's orb speaking, the app's own cards floating around it
+   PICTURE: three.js orb + six real card types in 3D, then real phone screenshots
+   COLOUR and TYPE: app charcoal #1c1c1c with coral / mustard / aqua / periwinkle cards; Barlow Condensed caps, Inter, JetBrains Mono for commands
+   LAYOUT: hero scene, what it does (cards), screens strip, after each session, cost, install, questions */
+:root{color-scheme:dark;--bg:#1c1c1c;--bg2:#232323;--card:#2a2a2a;--line:#3a3a3a;--ink:#fff;--mute:#a3a3a3;
+--coral:#f47b6b;--mus:#f7c84b;--aqua:#bdedea;--peri:#706dff;--dark:#1c1c1c;
+--display:"Barlow Condensed","Arial Narrow",sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+p{margin:0}
+h1,h2,h3{font-family:var(--display);font-weight:800;text-transform:uppercase;line-height:.95;margin:0;text-wrap:balance}
+h1{font-size:clamp(56px,9vw,128px)}
+h2{font-size:clamp(36px,5vw,56px);margin-bottom:12px}
+h3{font-size:26px;line-height:1}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(44px,6vw,96px) max(5vw,16px)}
+.lede{color:var(--mute);font-size:17px;max-width:62ch}
+code,pre{font-family:var(--mono)}
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:#1c1c1ce6;backdrop-filter:blur(10px);border-bottom:1px solid #ffffff10}
+nav .wrap{display:flex;align-items:center;gap:22px;padding:12px max(5vw,16px);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:26px;text-transform:uppercase;text-decoration:none}
+.logo img{width:32px;height:32px;border-radius:9px}
+nav .links{display:flex;gap:18px;margin-left:auto;font-size:15px;color:var(--mute);flex-wrap:wrap}
+nav .links a{text-decoration:none;padding:6px 0}nav .links a:hover{color:var(--ink)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:6px 8px 6px 22px;border-radius:999px;background:var(--ink);color:var(--dark);font-weight:600;text-decoration:none;border:0;font-size:16px;cursor:pointer}
+.btn i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--dark);color:var(--ink);font-style:normal}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);padding-right:22px}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(--mus);outline-offset:3px}
+/* hero */
+.hero{position:relative;min-height:min(92vh,860px);display:grid;align-items:end;padding:0 max(5vw,16px) clamp(36px,5vw,72px);overflow:hidden;
+ background:radial-gradient(60% 55% at 62% 42%,#2b2a4d 0%,#1c1c1c 70%)}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .8s}
+#stage.ready canvas{opacity:1}
+#stage .fallback{display:none}
+#stage.no-gl .fallback{display:block;position:absolute;right:6%;top:12%;width:min(260px,40vw)}
+.hero .copy{position:relative;z-index:2;max-width:1240px;width:100%;margin:0 auto;pointer-events:none}
+.hero .copy>*{pointer-events:auto}
+.hero h1 span{color:var(--coral)}
+.hero .lede{margin:18px 0 26px;color:#d6d6d6;max-width:44ch;font-size:18px}
+.hero h1{max-width:7ch}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.facts span{background:#ffffff12;border-radius:999px;padding:6px 14px;font-size:14px}
+.facts b{color:var(--mus);font-weight:600}
+/* features */
+.feat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:30px}
+.f{border-radius:26px;padding:22px;color:var(--dark);min-height:270px;display:flex;flex-direction:column;gap:12px}
+.f .k{font-family:var(--mono);font-size:13px;font-weight:600;text-transform:uppercase;opacity:.7}
+.f h3{font-size:32px}
+.f p{font-size:15.5px;line-height:1.45}
+.f .ex{margin-top:auto;background:#00000014;border-radius:14px;padding:10px 12px;font-size:14px}
+.f .ex s{opacity:.6}
+.c-aqua{background:var(--aqua)}.c-coral{background:var(--coral)}.c-mus{background:var(--mus)}.c-peri{background:var(--peri);color:#fff}
+/* screens */
+.strip{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 18px;margin-top:28px;scrollbar-width:thin}
+.strip figure{flex:0 0 clamp(190px,19vw,230px);margin:0;scroll-snap-align:start}
+.phone{border-radius:28px;overflow:hidden;box-shadow:0 0 0 1px #3a3a3a,0 24px 50px -20px #000;aspect-ratio:390/844;background:#111}
+.phone img{display:block;width:100%;height:100%}
+.strip figcaption{margin-top:10px;font-size:14px;color:var(--mute)}
+.strip figcaption b{display:block;color:var(--ink);font-size:15px}
+.arrows{display:flex;gap:8px;margin-top:6px}
+.arrows button{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+/* loop */
+.loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:30px;counter-reset:s}
+.st{background:var(--card);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.st .n{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:22px;color:var(--dark)}
+.st p{color:var(--mute);font-size:15px}
+.st .where{margin-top:auto;font-family:var(--mono);font-size:13px;color:var(--aqua)}
+/* cost */
+.cost{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+.big{font-family:var(--display);font-weight:800;font-size:clamp(88px,12vw,150px);line-height:.85;color:var(--mus)}
+.big small{font-size:.32em;color:var(--ink);margin-left:6px}
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;background:var(--card);border-radius:18px;padding:16px 18px;align-items:center}
+.row b{font-weight:600}.row span{color:var(--mute);font-size:14.5px;grid-column:1}
+.row .usd{grid-row:1/span 2;grid-column:2;font-family:var(--display);font-weight:800;font-size:34px;white-space:nowrap}
+.note{color:var(--mute);font-size:14px;margin-top:14px}
+/* install */
+.install{background:var(--bg2)}
+.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-top:30px}
+.sx{border-radius:24px;padding:22px;background:var(--card);display:flex;flex-direction:column;gap:12px}
+.sx.main{background:var(--aqua);color:var(--dark)}
+.sx .k{font-family:var(--mono);font-size:13px;font-weight:600;text-transform:uppercase;opacity:.7}
+.sx p{font-size:15px}
+.sx.main p{color:#2b3a39}
+.cmd{display:flex;align-items:stretch;background:var(--dark);color:#e9e9e9;border-radius:16px;overflow:hidden}
+.cmd pre{margin:0;padding:16px;font-size:13.5px;line-height:1.6;overflow-x:auto;flex:1;white-space:pre}
+.sx.main .cmd pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){.cmd{flex-direction:column}.cmd button{min-height:44px}}
+.cmd button{border:0;background:#ffffff14;color:#fff;font:600 14px Inter,sans-serif;padding:0 16px;min-width:88px;cursor:pointer}
+.tabs{display:flex;gap:8px;margin-top:34px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--card);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--dark)}
+.panel{margin-top:14px;display:grid;gap:12px;max-width:860px}
+.panel[hidden]{display:none}
+.panel p{color:var(--mute);font-size:15px}
+/* faq */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:26px}
+details{background:var(--card);border-radius:18px;padding:16px 18px}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:"+";color:var(--mus);font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--mute);font-size:15px;margin-top:10px}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
+@media(max-width:1000px){
+ .hero{min-height:auto;padding-top:min(100vw,560px);align-items:start}
+ #stage{bottom:auto;height:min(104vw,580px)}
+ .hero h1{max-width:none}
+ .feat,.loop{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .steps{grid-template-columns:minmax(0,1fr)}
+ .cost{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+ nav .links a:not(.gh){display:none}
+ .feat,.loop,.faq{grid-template-columns:minmax(0,1fr)}
+ .f{min-height:0}
+ .btn{width:100%;justify-content:space-between}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#stage canvas{transition:none}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+ <a class="logo" href="#top"><img src="img/icon.svg" alt="">Ingleis</a>
+ <div class="links">
+  <a href="#que-hace">Qué hace</a><a href="#pantallas">Pantallas</a><a href="#costo">Costo</a><a href="#instalar">Instalar</a>
+  <a class="gh" href="https://github.com/erickdsama/ingleis">GitHub</a>
+ </div>
+</div></nav>
+
+<header class="hero" id="top">
+ <div id="stage" aria-hidden="true"><div class="fallback phone"><img src="img/sala.webp" alt=""></div></div>
+ <div class="copy">
+  <h1>Habla<br>inglés.<br><span>Mucho.</span></h1>
+  <p class="lede">Platicas con una voz natural en inglés americano, sin pausas robóticas. Te corrige sin cortarte, te da el detalle al final y arma tu siguiente sesión con lo que más te cuesta. Código abierto, en tu computadora, con tus propias llaves.</p>
+  <div class="ctas">
+   <a class="btn" href="#instalar">Instalar en 2 minutos <i>→</i></a>
+   <a class="btn ghost" href="https://github.com/erickdsama/ingleis">Ver el código</a>
+  </div>
+  <div class="facts"><span>Hablas <b>la mayor parte</b> del tiempo</span><span>Sesiones de <b>15 a 45</b> min</span><span>Para <b>tu</b> trabajo</span><span>Licencia <b>MIT</b></span></div>
+ </div>
+</header>
+
+<section class="band" id="que-hace"><div class="wrap">
+ <h2>No es un Duolingo</h2>
+ <p class="lede">Sin rachas ni vidas. El progreso es tener menos muletillas, frases más largas y estructuras que ya usas sin pensar.</p>
+ <div class="feat">
+  <article class="f c-aqua"><span class="k">Hablas tú</span><h3>Una plática de verdad</h3><p>Un compañero de voz que escucha, pregunta y te deja hablar. Puedes pedir tiempo para pensar sin que te interrumpa.</p><div class="ex">“Hold on, let me think…”</div></article>
+  <article class="f c-coral"><span class="k">Correcciones</span><h3>Sin cortarte</h3><p>Durante la plática repite tu frase bien dicha, de forma natural. Al terminar te enseña cada error con tu propio audio.</p><div class="ex"><s>I work here since 2021</s><br>I've worked here since 2021</div></article>
+  <article class="f c-mus"><span class="k">Tu plan</span><h3>4 sesiones por semana</h3><p>Situación de trabajo, estructuras, noticia del día e historia 4/3/2, todas sobre el foco de la semana. Si un día no practicas, no pierdes nada.</p><div class="ex">Ciclos de 4 semanas con una meta que se mide</div></article>
+  <article class="f c-peri"><span class="k">Tu perfil</span><h3>Hecho para ti</h3><p>Le dices a qué te dedicas y qué temas te interesan. Las situaciones y noticias salen de ahí: un dev, una enfermera o un vendedor practican cosas distintas.</p><div class="ex">“Explain the outage to your manager”</div></article>
+ </div>
+</div></section>
+
+<section class="band" id="pantallas" style="background:var(--bg2)"><div class="wrap">
+ <h2>Así se ve</h2>
+ <p class="lede">Capturas de la app real. Se instala en tu teléfono como app (PWA), sin tiendas.</p>
+ <div class="strip" id="strip"></div>
+ <div class="arrows"><button type="button" data-dir="-1" aria-label="Anterior">←</button><button type="button" data-dir="1" aria-label="Siguiente">→</button></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2>Después de cada plática</h2>
+ <p class="lede">La sesión no termina cuando cuelgas. Tu audio se analiza y lo que falló regresa justo cuando lo ibas a olvidar.</p>
+ <div class="loop">
+  <div class="st"><span class="n" style="background:var(--aqua)">1</span><h3>Hablas</h3><p>15 a 45 minutos de plática con la voz. Tu micrófono se graba aparte para analizarlo bien.</p><span class="where">GPT-Live · voz en tiempo real</span></div>
+  <div class="st"><span class="n" style="background:var(--mus)">2</span><h3>Se mide</h3><p>Transcripción con tiempos por palabra: muletillas, pausas, palabras por minuto y largo de tus frases.</p><span class="where">Whisper · en tu computadora</span></div>
+  <div class="st"><span class="n" style="background:var(--coral)">3</span><h3>Se corrige</h3><p>Gramática, vocabulario y estructura, cada corrección pegada al segundo exacto de tu audio.</p><span class="where">Claude · evaluación</span></div>
+  <div class="st"><span class="n" style="background:var(--peri);color:#fff">4</span><h3>Regresa</h3><p>Tus errores vuelven como tarjetas de repaso a los 1, 3, 7, 16 y 35 días, y el compañero los mete en la siguiente plática.</p><span class="where">Repaso · “dilo otra vez”</span></div>
+ </div>
+</div></section>
+
+<section class="band" id="costo" style="background:var(--bg2)"><div class="wrap cost">
+ <div>
+  <h2>Cuánto cuesta</h2>
+  <div class="big">~$30<small>USD al mes</small></div>
+  <p class="lede" style="margin-top:16px">La app es gratis. Pagas directo a OpenAI y Anthropic con tus propias llaves, solo lo que usas. Sin suscripción y sin intermediarios.</p>
+ </div>
+ <div>
+  <div class="rows">
+   <div class="row"><b>Voz con GPT-Live</b><span>20 min al día ≈ 600 min al mes, a $0.05 por minuto</span><span class="usd">$30</span></div>
+   <div class="row"><b>Voz económica (gpt-realtime mini)</b><span>Los mismos 600 min, a $0.03 por minuto</span><span class="usd">$18</span></div>
+   <div class="row"><b>Evaluación con Claude</b><span>Se cobra por tokens de cada sesión analizada</span><span class="usd">centavos</span></div>
+   <div class="row"><b>Transcripción y base de datos</b><span>Corren en tu computadora</span><span class="usd">$0</span></div>
+  </div>
+  <p class="note">Precios de lista de los proveedores, diciembre 2026. Tú pones un tope al mes (50 USD por defecto): al llegar al 80%, la app cambia sola a la voz y el modelo más baratos. Nunca te bloquea la práctica.</p>
+ </div>
+</div></section>
+
+<section class="band install" id="instalar"><div class="wrap">
+ <h2>Instálalo sin bajar el repo</h2>
+ <p class="lede">Un comando baja dos archivos (docker-compose.yml y .env), te pide tus llaves y arranca imágenes ya construidas. Nada que compilar.</p>
+ <div class="steps">
+  <div class="sx"><span class="k">Paso 1</span><h3>Docker</h3><p>Instala <a href="https://docs.docker.com/get-docker/">Docker Desktop</a> (Mac, Windows) o Docker Engine (Linux) y ábrelo.</p></div>
+  <div class="sx main"><span class="k">Paso 2</span><h3>Un comando</h3><p>En la terminal (en Windows, en una terminal de WSL):</p>
+   <div class="cmd"><pre id="oneliner">curl -fsSL https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/install.sh | sh</pre><button type="button" data-copy="oneliner">Copiar</button></div>
+   <p>Queda en <code>~/ingleis</code>. Tus llaves se guardan solo ahí.</p></div>
+  <div class="sx"><span class="k">Paso 3</span><h3>Abre y habla</h3><p>Entra a <code>http://localhost:8088</code>, crea tu cuenta y haz el diagnóstico de 5 minutos. Sin llaves también arranca, con una voz de prueba.</p></div>
+ </div>
+ <div class="tabs" role="tablist">
+  <button type="button" role="tab" aria-selected="true" aria-controls="p-manual" id="t-manual">A mano</button>
+  <button type="button" role="tab" aria-selected="false" aria-controls="p-phone" id="t-phone">Desde el teléfono</button>
+  <button type="button" role="tab" aria-selected="false" aria-controls="p-update" id="t-update">Actualizar</button>
+  <button type="button" role="tab" aria-selected="false" aria-controls="p-dev" id="t-dev">Desarrollar</button>
+ </div>
+ <div class="panel" role="tabpanel" id="p-manual" aria-labelledby="t-manual">
+  <p>¿Prefieres ver qué pasa? Son los mismos dos archivos, en una carpeta vacía:</p>
+  <div class="cmd"><pre id="c-manual">curl -fsSLO https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/env.example
+# pon OPENAI_API_KEY, ANTHROPIC_API_KEY y un JWT_SECRET largo en .env
+docker compose up -d</pre><button type="button" data-copy="c-manual">Copiar</button></div>
+ </div>
+ <div class="panel" role="tabpanel" id="p-phone" aria-labelledby="t-phone" hidden>
+  <p>El teléfono solo presta el micrófono a páginas con HTTPS. Pon un <code>LAB_ACCESS_CODE</code> en <code>~/ingleis/.env</code> (quien tenga el link podría gastar tu crédito) y abre un túnel:</p>
+  <div class="cmd"><pre id="c-phone">cd ~/ingleis
+docker compose --profile phone up -d
+docker compose logs phone | grep trycloudflare</pre><button type="button" data-copy="c-phone">Copiar</button></div>
+  <p>Abre la dirección https://….trycloudflare.com en el teléfono, escribe el código y agrégala a la pantalla de inicio. La dirección cambia cada vez que reinicias el túnel.</p>
+ </div>
+ <div class="panel" role="tabpanel" id="p-update" aria-labelledby="t-update" hidden>
+  <p>Tus cuentas, sesiones y grabaciones viven en volúmenes de Docker y se quedan al actualizar.</p>
+  <div class="cmd"><pre id="c-update">cd ~/ingleis
+docker compose pull
+docker compose up -d</pre><button type="button" data-copy="c-update">Copiar</button></div>
+ </div>
+ <div class="panel" role="tabpanel" id="p-dev" aria-labelledby="t-dev" hidden>
+  <p>Para cambiar el código sí necesitas el repo: React + TypeScript, FastAPI + Postgres, un worker en Go y el audio en Rust.</p>
+  <div class="cmd"><pre id="c-dev">git clone https://github.com/erickdsama/ingleis
+cd ingleis && cp .env.example .env
+docker compose up --build</pre><button type="button" data-copy="c-dev">Copiar</button></div>
+ </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2>Preguntas</h2>
+ <div class="faq">
+  <details><summary>¿Dónde quedan mi voz y mis datos?</summary><p>En tu computadora: la base de datos, las grabaciones y la transcripción. Solo salen la plática en vivo hacia el proveedor de voz y el texto de cada sesión hacia Claude para evaluarla.</p></details>
+  <details><summary>¿Qué nivel necesito?</summary><p>Uno con el que ya puedas sostener una plática sencilla. El diagnóstico inicial mide dónde estás y el plan apunta al siguiente subnivel.</p></details>
+  <details><summary>¿Funciona sin llaves de API?</summary><p>Sí, para probar el flujo: usa una voz de prueba del navegador y una evaluación de ejemplo. Para practicar de verdad necesitas al menos la llave de OpenAI.</p></details>
+  <details><summary>¿Puedo compartirla con alguien?</summary><p>Sí. Cada persona crea su cuenta y tiene su propio plan y su propio tope de gasto, pero todo se cobra a tus llaves. Si es solo para ti, pon SIGNUPS_OPEN=false después de crear tu cuenta.</p></details>
+  <details><summary>¿Por qué Docker?</summary><p>Son cinco piezas (web, API, base de datos, evaluador y audio). Docker las arranca juntas con imágenes ya hechas para Intel y Apple Silicon.</p></details>
+  <details><summary>¿Es gratis?</summary><p>El código sí, con licencia MIT. Lo único que pagas es el uso de las APIs de voz y evaluación, directo a cada proveedor.</p></details>
+ </div>
+</div></section>
+
+<footer class="band" style="padding-block:28px"><div class="wrap">
+ <span>Ingleis · código abierto, licencia MIT</span>
+ <a href="https://github.com/erickdsama/ingleis">github.com/erickdsama/ingleis</a>
+</div></footer>
+
+<script>
+{
+const SCREENS = [
+ ["inicio", "Inicio", "Tu sesión de hoy y la noticia del día"],
+ ["plan", "Tu plan", "Ciclo de 4 semanas y la meta"],
+ ["practicar", "Practicar", "15, 30 o 45 min y 5 modos"],
+ ["sala", "Sala de voz", "Solo voz, sin texto en pantalla"],
+ ["trabajo", "En el trabajo", "Situaciones escritas para tu perfil"],
+ ["estructuras", "Estructuras", "El patrón, una situación y lo dices"],
+ ["noticias", "Noticias", "De tus temas, no solo tecnología"],
+ ["historia", "Historia 4/3/2", "Lo mismo en 4, 3 y 2 minutos"],
+ ["repaso", "Repaso", "Tus errores, con tu propio audio"],
+ ["progreso", "Progreso", "Muletillas, ritmo y habilidades"],
+];
+const strip = document.getElementById("strip");
+strip.innerHTML = SCREENS.map(([f, t, d]) =>
+ `<figure><div class="phone"><img src="img/${f}.webp" alt="${t}: ${d}" loading="lazy" width="390" height="844"></div><figcaption><b>${t}</b>${d}</figcaption></figure>`).join("");
+const move = (dir) => strip.scrollBy({ left: dir * (strip.firstElementChild.offsetWidth + 18) * 2, behavior: "smooth" });
+document.querySelectorAll(".arrows button").forEach((b) => b.addEventListener("click", () => move(+b.dataset.dir)));
+strip.tabIndex = 0;
+strip.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") move(1); if (e.key === "ArrowLeft") move(-1); });
+
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+ const text = document.getElementById(b.dataset.copy).textContent;
+ try { await navigator.clipboard.writeText(text); b.textContent = "Copiado"; }
+ catch { getSelection().selectAllChildren(document.getElementById(b.dataset.copy)); b.textContent = "Selecciona"; }
+ setTimeout(() => (b.textContent = "Copiar"), 1800);
+}));
+
+const tabs = [...document.querySelectorAll("[role=tab]")];
+tabs.forEach((t) => t.addEventListener("click", () => {
+ tabs.forEach((o) => { const on = o === t; o.setAttribute("aria-selected", on); document.getElementById(o.getAttribute("aria-controls")).hidden = !on; });
+}));
+}
+</script>
+<script type="module" src="hero.js"></script>
+</body>
+</html>

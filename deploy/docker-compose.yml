@@ -1,0 +1,98 @@
+# Ingleis, ready-made: pulls prebuilt images, nothing to compile and no repo to clone.
+#
+#   curl -fsSL https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/install.sh | sh
+#
+# or by hand, in an empty folder:
+#
+#   curl -fsSLO https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/docker-compose.yml
+#   curl -fsSL -o .env https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/env.example
+#   # put your keys in .env, then:
+#   docker compose up -d
+#   open http://localhost:8088
+#
+# Update: docker compose pull && docker compose up -d
+# Your data (accounts, sessions, recordings) lives in the Docker volumes below, on your computer.
+name: ingleis-app
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ingleis
+      POSTGRES_PASSWORD: ingleis
+      POSTGRES_DB: ingleis
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ingleis"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  # River's job tables, created before the API can enqueue anything.
+  migrate:
+    image: ghcr.io/erickdsama/ingleis-worker:${INGLEIS_VERSION:-latest}
+    command: ["migrate"]
+    environment:
+      DATABASE_URL: postgres://ingleis:ingleis@db:5432/ingleis
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    image: ghcr.io/erickdsama/ingleis-api:${INGLEIS_VERSION:-latest}
+    env_file: [{path: .env, required: false}]
+    environment:
+      DATA_DIR: /data
+      AUDIO_DIR: /data/audio
+      AUDIO_URL: http://audio:8090
+      DATABASE_URL: postgresql+psycopg://ingleis:ingleis@db:5432/ingleis
+    volumes: [data:/data]
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # Evaluates finished sessions with Claude. Without ANTHROPIC_API_KEY it uses a fake evaluator.
+  worker:
+    image: ghcr.io/erickdsama/ingleis-worker:${INGLEIS_VERSION:-latest}
+    env_file: [{path: .env, required: false}]
+    environment:
+      DATABASE_URL: postgres://ingleis:ingleis@db:5432/ingleis
+      AUDIO_URL: http://audio:8090
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      api: {condition: service_started}
+      audio: {condition: service_started}
+    restart: unless-stopped
+
+  # Transcribes your own recording on your CPU (whisper.cpp). Downloads its model on first start.
+  audio:
+    image: ghcr.io/erickdsama/ingleis-audio:${INGLEIS_VERSION:-latest}
+    environment:
+      STORAGE_DIR: /data/audio
+      WHISPER_MODEL: /models/ggml-${WHISPER_SIZE:-small}.bin
+      WHISPER_DOWNLOAD: ${WHISPER_SIZE:-small}
+    volumes:
+      - data:/data:ro
+      - models:/models
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/erickdsama/ingleis-web:${INGLEIS_VERSION:-latest}
+    ports: ["${WEB_PORT:-8088}:80"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  # HTTPS for your phone (phones only give the microphone to HTTPS pages):
+  #   docker compose --profile phone up -d && docker compose logs phone | grep trycloudflare
+  # Set LAB_ACCESS_CODE in .env first: anyone with the link could otherwise spend your credit.
+  phone:
+    image: cloudflare/cloudflared:latest
+    profiles: [phone]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://web:80"]
+    depends_on: [web]
+    restart: unless-stopped
+
+volumes:
+  data:
+  pgdata:
+  models:

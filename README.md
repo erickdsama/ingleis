@@ -14,7 +14,21 @@ structures you now use without thinking.
 > GPT-Live, gpt-realtime mini and Gemini Live, plus a check of whether the microphone survives a
 > locked iPhone screen in a PWA. See [docs/phase-0.md](docs/phase-0.md).
 
-## Run it
+## Install (no clone, nothing to compile)
+
+You need Docker. One command downloads two files (`docker-compose.yml` and `.env`) into
+`~/ingleis`, asks for your keys and starts prebuilt images from GitHub Container Registry
+(amd64 and arm64):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/install.sh | sh
+open http://localhost:8088
+```
+
+Prefer to do it by hand? See [deploy/docker-compose.yml](deploy/docker-compose.yml). Update with
+`docker compose pull && docker compose up -d` in `~/ingleis`. Landing page: [site/](site/).
+
+## Run it from source
 
 ```bash
 cp .env.example .env      # add OPENAI_API_KEY and/or GEMINI_API_KEY (bring your own keys)

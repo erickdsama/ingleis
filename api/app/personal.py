@@ -12,6 +12,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import keys
 from .budget import month_spend
 from .config import get_settings
 from .models import Evaluation, PersonalScenario, ScenarioRequest, User
@@ -40,7 +41,7 @@ def fresh(db: Session, user: User, limit: int = BATCH) -> list[PersonalScenario]
 def maybe_request(db: Session, user: User) -> bool:
     """Queues a new batch when it's worth it. Commits. Returns whether a job was queued."""
     s = get_settings()
-    if not s.anthropic_api_key:
+    if not keys.effective(db, user, s).anthropic_api_key:
         return False  # without Claude there's nothing to write them; the fixed list is used
     t = now()
     req = db.get(ScenarioRequest, user.id)
@@ -69,7 +70,7 @@ def maybe_request(db: Session, user: User) -> bool:
 
 def pending(db: Session, user: User) -> bool:
     req = db.get(ScenarioRequest, user.id)
-    return bool(get_settings().anthropic_api_key) and req is not None and now() - req.requested_at < PENDING_FOR
+    return bool(keys.effective(db, user, get_settings()).anthropic_api_key) and req is not None and now() - req.requested_at < PENDING_FOR
 
 
 def plan_from(p: PersonalScenario) -> dict:

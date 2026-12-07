@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/erickdsama/ingleis/worker/internal/audio"
 	"github.com/erickdsama/ingleis/worker/internal/llm"
@@ -210,6 +213,20 @@ func TestEvaluateEndToEnd(t *testing.T) {
 	// A stale job (already evaluated) does nothing.
 	if err := w.evaluate(ctx, sid, 2, ""); err != nil {
 		t.Fatal(err)
+	}
+	// No key of their own (and not the owner): fails at once with no_key, no retries.
+	mustExec(`UPDATE practice_sessions SET status = 'evaluating' WHERE id = $1`, sid)
+	mustExec(`UPDATE evaluations SET status = 'queued' WHERE session_id = $1`, sid)
+	nk := &EvaluateWorker{Pool: pool, Audio: audio.New(audioSrv.URL), LLM: llm.Fake{}, Model: "fake",
+		Clients: func(context.Context, string) (llm.Client, error) { return nil, llm.ErrNoKey }}
+	job := &river.Job[EvaluateSessionArgs]{JobRow: &rivertype.JobRow{Attempt: 1, MaxAttempts: 3}, Args: EvaluateSessionArgs{SessionID: sid}}
+	if err := nk.Work(ctx, job); !errors.Is(err, llm.ErrNoKey) {
+		t.Fatalf("no key: err = %v", err)
+	}
+	var evErr string
+	_ = pool.QueryRow(ctx, `SELECT status, error FROM evaluations WHERE session_id = $1`, sid).Scan(&evStatus, &evErr)
+	if evStatus != "failed" || !strings.HasPrefix(evErr, "no_key") {
+		t.Errorf("no key: %s / %s", evStatus, evErr)
 	}
 }
 

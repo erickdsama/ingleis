@@ -16,6 +16,7 @@ dependencies = [
     "pydantic[email]>=2.14.4",
     "riverqueue>=0.7.0",
     "greenlet>=3.5.6",
+    "cryptography>=51.0.1",
 ]
 
 [dependency-groups]

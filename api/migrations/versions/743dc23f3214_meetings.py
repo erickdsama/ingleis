@@ -1,7 +1,7 @@
 """meetings
 
 Revision ID: 743dc23f3214
-Revises: de53cae07632
+Revises: a7c41e2b9d10
 Create Date: 2026-12-07 19:50:29.241520
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = '743dc23f3214'
-down_revision: Union[str, Sequence[str], None] = 'de53cae07632'
+down_revision: Union[str, Sequence[str], None] = 'a7c41e2b9d10'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

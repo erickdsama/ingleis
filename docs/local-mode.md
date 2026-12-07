@@ -97,7 +97,8 @@ CPU runner with a scripted learner and uploads the conversation as an artifact
 | `LOCAL_LLM_URL` | `http://ollama:11434/v1` | Any OpenAI-compatible `/v1` (llama.cpp, LM Studio, vLLM) |
 | `LOCAL_LLM_REASONING` | `none` | Turns thinking off for the live voice (it adds seconds) |
 | `LOCAL_LLM_PROMPT_SUFFIX` | empty | `/no_think` for Qwen 3 on old Ollama builds |
-| `LOCAL_EVAL_REASONING` | empty | Let the evaluator think (slower, sometimes better) |
+| `LOCAL_EVAL_REASONING` | empty | Let the evaluator think (slower, sometimes better); `none` for speed |
+| `LOCAL_EVAL_TIMEOUT_MIN` | `15` | Raise it for slow GPUs or CPU-only evaluation |
 | `LOCAL_VOICE_NAME` | `af_heart` | Kokoro voice: `af_bella`, `af_nicole`, `am_michael`, `am_fenrir` |
 | `LOCAL_VOICE_SPEED` | `1.0` | Slower for lower levels, e.g. `0.9` |
 | `LOCAL_END_SILENCE_MS` | `900` | Raise it if the tutor jumps in while you think |

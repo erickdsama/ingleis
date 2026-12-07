@@ -53,7 +53,7 @@ func TestLocalEvaluationLive(t *testing.T) {
 	d := audio.Delivery{Fillers: map[string]int{"um": 1, "eh": 1}, SpeakingMs: 60_000}
 
 	client := llm.NewOpenAICompat(url, model, "local", os.Getenv("LOCAL_EVAL_REASONING"))
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 58*time.Minute)
 	defer cancel()
 	start := time.Now()
 	resp, err := client.Complete(ctx, llm.Request{System: systemPrompt, User: BuildUserPrompt(s, turns, d, skills), Schema: ContentSchema(skills)})

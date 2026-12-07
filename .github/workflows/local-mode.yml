@@ -35,7 +35,7 @@ jobs:
     if: github.event_name != 'push'
     needs: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       MODEL: ${{ inputs.model || 'qwen3.5:9b' }}
     steps:
@@ -83,12 +83,25 @@ jobs:
           cd voice-local
           /tmp/vl/bin/python scripts/demo_conversation.py --instructions /tmp/instructions.txt --out /tmp/local-demo
 
+      # Shared with the listening test: the conversation as Opus, base64 between markers in the log
+      # (artifact downloads need blob storage access that some sandboxes don't have).
+      - name: Conversation audio in the log
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg >/dev/null
+          ffmpeg -loglevel error -i /tmp/local-demo/conversation.wav -c:a libopus -b:a 40k /tmp/local-demo/conversation.ogg
+          cat /tmp/local-demo/timings.json /tmp/local-demo/transcript.json
+          echo "=====BEGIN conversation.ogg====="; base64 -w0 /tmp/local-demo/conversation.ogg; echo; echo "=====END conversation.ogg====="
+
+      # On a 4-core runner the 9B model writes ~3 tokens/s, so thinking is off here and the timeout
+      # long; on a GPU the same evaluation takes about a minute.
       - name: Local evaluation of that conversation
         run: |
           cd worker
+          LOCAL_EVAL_TIMEOUT_MIN=55 LOCAL_EVAL_REASONING=none \
           LOCAL_EVAL_URL=http://localhost:11434/v1 LOCAL_LLM_MODEL="$MODEL" \
           LOCAL_EVAL_TRANSCRIPT=/tmp/local-demo/transcript.json LOCAL_EVAL_OUT=/tmp/local-demo/evaluation.json \
             go test ./internal/jobs -run LocalEvaluationLive -v -timeout 60m
+          cat /tmp/local-demo/evaluation.json
 
       - if: always()
         run: cp /tmp/voice-local.log /tmp/local-demo/ 2>/dev/null || true

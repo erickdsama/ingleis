@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -25,13 +27,17 @@ type OpenAICompat struct {
 }
 
 func NewOpenAICompat(baseURL, model, apiKey, reasoning string) *OpenAICompat {
+	timeout := 15 * time.Minute
+	if m, err := strconv.Atoi(os.Getenv("LOCAL_EVAL_TIMEOUT_MIN")); err == nil && m > 0 {
+		timeout = time.Duration(m) * time.Minute
+	}
 	return &OpenAICompat{
 		BaseURL:   strings.TrimRight(baseURL, "/"),
 		Model:     model,
 		APIKey:    apiKey,
 		Reasoning: reasoning,
-		// Local models on a modest GPU can take minutes on a long session.
-		HTTP: &http.Client{Timeout: 15 * time.Minute},
+		// Local models on a modest GPU can take minutes on a long session (LOCAL_EVAL_TIMEOUT_MIN).
+		HTTP: &http.Client{Timeout: timeout},
 	}
 }
 

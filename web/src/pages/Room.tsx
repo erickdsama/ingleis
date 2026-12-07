@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, type PracticeSession } from "../api/client";
 import { BottomNav, Cta, Icon, Mascot, Round, Tag, C } from "../components/ui";
 import { SessionEngine } from "../lib/sessionEngine";
 
 const ERRORS: Record<string, string> = {
   mic_denied: "Sin permiso de micrófono. Actívalo en los ajustes del navegador.",
-  connect_failed: "No se pudo conectar con la voz. Revisa las llaves del servidor e intenta otra vez.",
+  connect_failed: "No se pudo conectar con la voz. Revisa tus llaves en Perfil e intenta otra vez.",
   session_open_elsewhere: "Esta sesión está abierta en otra pestaña o dispositivo.",
   voice_unavailable: "El proveedor de voz no respondió. Intenta en un momento.",
   voice_rate_limited: "El proveedor de voz está saturado. Intenta en un momento.",
@@ -144,7 +144,17 @@ function Live({ session }: { session: PracticeSession }) {
             <span className="spacer" />
           </>
         )}
-        {s.error && <p className="error">{ERRORS[s.error] ?? `Algo falló (${s.error}).`}</p>}
+        {s.error === "keys_needed" ? (
+          <Link to="/perfil/llaves" className="card coral" style={{ flexDirection: "row", alignItems: "center" }}>
+            <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="mono">Falta tu llave</span>
+              <span style={{ fontSize: 15 }}>Para hablar necesitas tu propia llave de OpenAI. Ponla en Tus llaves y vuelve.</span>
+            </span>
+            <Round icon="arrow" />
+          </Link>
+        ) : (
+          s.error && <p className="error">{ERRORS[s.error] ?? `Algo falló (${s.error}).`}</p>
+        )}
         <div className="sticky-cta">
           <Cta tone="coral" icon="mic" onClick={() => void engine.start(s.error === "session_open_elsewhere")}>
             {paused ? "Seguir hablando" : s.error === "session_open_elsewhere" ? "Abrirla aquí" : "Empezar a hablar"}

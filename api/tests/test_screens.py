@@ -35,8 +35,8 @@ def test_setup_shows_keys_without_values(api, auth, monkeypatch):
     onboarded(api, auth)
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-ant-secret")
     r = api.get("/v1/setup", headers=auth)
-    keys = {k["id"]: k["ok"] for k in r.json()["keys"]}
-    assert keys["anthropic"] is True
+    keys = {k["id"]: k["source"] for k in r.json()["keys"]}
+    assert keys["anthropic"] == "server"  # first account: the owner
     assert "sk-ant-secret" not in r.text
     assert r.json()["voice"]["id"]
 

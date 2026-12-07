@@ -119,6 +119,17 @@ async fn clip(State(st): State<AppState>, Json(req): Json<ClipRequest>) -> Resul
 }
 
 fn run_clip(st: &AppState, req: ClipRequest) -> Result<Vec<u8>, ApiError> {
+    if let [key] = req.files.as_slice() {
+        // One whole file (an uploaded meeting): decode just the piece, by path (MP4 needs seeking).
+        let path = safe_join(&st.storage_dir, key)
+            .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), key.clone()))?;
+        if !path.is_file() {
+            return Err(ApiError(StatusCode::NOT_FOUND, "missing_file".into(), key.clone()));
+        }
+        let samples = decode::file_to_pcm16k(&path, Some((req.offset_ms, req.duration_ms.min(MAX_CLIP_MS))))
+            .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
+        return Ok(wav(&samples));
+    }
     let mut media = Vec::new();
     for key in &req.files {
         let path = safe_join(&st.storage_dir, key)
@@ -213,10 +224,13 @@ fn read_key(st: &AppState, key: &str) -> Result<Vec<u8>, ApiError> {
 }
 
 fn run_meeting(st: &AppState, req: MeetingRequest) -> Result<MeetingResponse, ApiError> {
-    let media = read_key(st, &req.file)?;
-    let samples = decode::to_pcm16k(&media)
+    let path = safe_join(&st.storage_dir, &req.file)
+        .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), req.file.clone()))?;
+    if !path.is_file() {
+        return Err(ApiError(StatusCode::NOT_FOUND, "missing_file".into(), req.file.clone()));
+    }
+    let samples = decode::file_to_pcm16k(&path, None)
         .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
-    drop(media);
     let duration_ms = samples.len() as u64 * 1000 / decode::SAMPLE_RATE as u64;
     if duration_ms > MAX_MEETING_MS {
         return Err(ApiError(StatusCode::UNPROCESSABLE_ENTITY, "too_long".into(), format!("{duration_ms} ms")));

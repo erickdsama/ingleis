@@ -76,23 +76,23 @@ export default function MeetingUpload() {
   return (
     <main className="screen">
       <TopTitle title="Tu junta real" />
-      <div className="card periwinkle big" style={{ flexDirection: "row", alignItems: "center" }}>
-        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span className="mono">Lo que dijiste de verdad</span>
-          <span className="h-md">Sube una junta donde hablaste en inglés y te corrijo solo a ti</span>
+          <span className="h-sm">Sube una junta en inglés y te corrijo solo a ti</span>
         </span>
-        <Mascot color={C.mustard} size={72} rotate={-8} mood="wow" />
+        <Mascot color={C.mustard} size={60} rotate={-8} mood="wow" />
       </div>
 
-      <div className="card surface" style={{ gap: 10 }}>
+      <div className="card surface" style={{ gap: 8 }}>
         {[
-          "Sube el audio o video (Zoom, Meet, Teams, hasta 2 h).",
-          "Escucha un pedacito de cada voz y elige la tuya.",
-          "Te corrijo como en una práctica: tus arreglos van al repaso.",
+          "Sube el audio o video (Zoom, Meet, Teams; hasta 2 h).",
+          "Escucha cada voz y elige la tuya.",
+          "Tus arreglos van al repaso, como en una práctica.",
         ].map((t, i) => (
           <span key={t} className="row" style={{ alignItems: "flex-start" }}>
             <span className="mono" style={{ width: 26, height: 26, borderRadius: 13, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", background: [C.coral, C.aqua, C.mustard][i], color: C.bg }}>{i + 1}</span>
-            <span style={{ fontSize: 15, lineHeight: 1.35 }}>{t}</span>
+            <span style={{ flex: 1, fontSize: 14, lineHeight: 1.3 }}>{t}</span>
           </span>
         ))}
       </div>
@@ -114,6 +114,7 @@ export default function MeetingUpload() {
       )}
       {error && <p className="error">{error}</p>}
       <span className="spacer" />
+      <div className="sticky-cta">
       <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.mp4,.mov,.wav,.webm,.ogg" hidden onChange={(e) => pick(e.target.files?.[0])} />
       {busy ? (
         <div className="card surface" style={{ gap: 10 }}>
@@ -127,12 +128,13 @@ export default function MeetingUpload() {
         </div>
       ) : file && !error ? (
         <div className="cta-row">
-          <Cta tone="dark" icon={null} onClick={() => input.current?.click()}>Otro</Cta>
-          <Cta tone="white" icon="arrow" onClick={() => void go()}>Subir y analizar</Cta>
+          <Cta tone="dark" icon={null} onClick={() => input.current?.click()}>Cambiar</Cta>
+          <Cta tone="white" icon="arrow" onClick={() => void go()}>Subir</Cta>
         </div>
       ) : (
         <Cta tone="white" icon="plus" onClick={() => input.current?.click()}>Elegir archivo</Cta>
       )}
+      </div>
       <BottomNav />
     </main>
   );

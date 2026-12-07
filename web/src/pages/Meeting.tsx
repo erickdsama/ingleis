@@ -14,6 +14,7 @@ function minutes(ms: number) {
 const FAILED: Record<string, string> = {
   too_long: "La grabación dura más de 2 horas. Recórtala y súbela otra vez.",
   unreadable: "No pude leer ese archivo. Prueba exportar solo el audio (m4a o mp3).",
+  no_speech: "No encontré voces en la grabación. ¿Es el archivo correcto?",
 };
 
 /** An uploaded meeting: waiting for the transcript, then "which voice is you?". Once chosen, the
@@ -217,11 +218,15 @@ export default function Meeting() {
       )}
       {error && <p className="error">{error}</p>}
       <span className="spacer" />
-      <span className="mono muted" style={{ textAlign: "center", fontSize: 11 }}>Al elegir se borra la grabación</span>
-      <div className="cta-row">
-        <Cta tone="dark" icon={null} disabled={busy} onClick={() => void remove()}>Borrar</Cta>
+      <span className="row between" style={{ padding: "0 6px" }}>
+        <span className="mono muted" style={{ fontSize: 11 }}>Al elegir se borra la grabación</span>
+        <button type="button" className="mono" disabled={busy} onClick={() => void remove()} style={{ background: "none", border: 0, color: C.coral, fontSize: 11, padding: 6 }}>
+          Borrar junta
+        </button>
+      </span>
+      <div className="sticky-cta">
         <Cta tone="white" icon="arrow" disabled={busy || kept.length === 0} onClick={() => void choose()}>
-          {busy ? "Guardando…" : "Analizar"}
+          {busy ? "Guardando…" : `Analizar ${kept.length} frases`}
         </Cta>
       </div>
       <BottomNav />

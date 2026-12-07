@@ -27,6 +27,8 @@ const practiceTimelineStride = int64(100_000_000)
 // so the time others talked is not counted as the learner hesitating.
 const otherSpeakerGapMs = 13_000
 
+var errNoSpeech = errors.New("no speech found in the recording")
+
 // TranscribeMeetingWorker transcribes an uploaded meeting and splits it into voices; the learner
 // then picks theirs in the app (session status choose_speaker).
 type TranscribeMeetingWorker struct {
@@ -43,10 +45,12 @@ func (w *TranscribeMeetingWorker) Timeout(*river.Job[TranscribeMeetingArgs]) tim
 func (w *TranscribeMeetingWorker) Work(ctx context.Context, job *river.Job[TranscribeMeetingArgs]) error {
 	err := w.transcribe(ctx, job.Args.SessionID)
 	var se *audio.StatusError
-	permanent := errors.As(err, &se) && se.Status >= 400 && se.Status < 500
+	permanent := (errors.As(err, &se) && se.Status >= 400 && se.Status < 500) || errors.Is(err, errNoSpeech)
 	if err != nil && (permanent || job.Attempt >= job.MaxAttempts) {
 		code := "transcription_failed"
-		if permanent && strings.Contains(se.Body, "too_long") {
+		if errors.Is(err, errNoSpeech) {
+			code = "no_speech"
+		} else if permanent && strings.Contains(se.Body, "too_long") {
 			code = "too_long"
 		} else if permanent && strings.Contains(se.Body, "decode_failed") {
 			code = "unreadable"
@@ -83,6 +87,9 @@ func (w *TranscribeMeetingWorker) transcribe(ctx context.Context, sessionID stri
 	res, err := w.Audio.Meeting(ctx, "en", *key, practice, exclude)
 	if err != nil {
 		return err
+	}
+	if len(res.Lines) == 0 {
+		return errNoSpeech
 	}
 	lines, _ := json.Marshal(res.Lines)
 	speakers, _ := json.Marshal(res.Speakers)

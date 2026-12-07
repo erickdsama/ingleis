@@ -17,7 +17,10 @@ def signup(body: SignupIn, db: DB):
     email = body.email.lower()
     if db.scalar(select(User).where(func.lower(User.email) == email)):
         raise api_error(409, "email_taken", "An account with this email already exists")
-    user = User(email=email, password_hash=hash_password(body.password), name=body.name)
+    # The first account on a server is its owner and may use the server's keys; the rest bring
+    # their own (app/keys.py).
+    first = db.scalar(select(User.id).where(User.server_keys.is_(True)).limit(1)) is None
+    user = User(email=email, password_hash=hash_password(body.password), name=body.name, server_keys=first)
     db.add(user)
     db.flush()
     db.add(Profile(user_id=user.id, interests=[]))

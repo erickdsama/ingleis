@@ -79,3 +79,71 @@ def month_spend(db: Session, user_id: uuid.UUID, settings: Settings, now: dateti
     voice = sum(_price(p, k, q or 0) for p, k, q in rows if k in VOICE_KINDS)
     ev = sum(_price(p, k, q or 0) for p, k, q in rows if k not in VOICE_KINDS)
     return Spend(voice=round(voice, 4), evaluation=round(ev, 4), budget=settings.monthly_budget_usd)
+
+
+def _month_back(start: datetime, n: int) -> datetime:
+    y, m = start.year, start.month - n
+    while m <= 0:
+        m += 12
+        y -= 1
+    return start.replace(year=y, month=m)
+
+
+def detail(db: Session, user_id: uuid.UUID, settings: Settings, now: datetime | None = None) -> dict:
+    """What the Gastos screen shows: this month by day and by kind, plus the last 3 months."""
+    n = now or datetime.now(timezone.utc)
+    start = month_start(n)
+    since = _month_back(start, 3)
+    day = func.date_trunc("day", func.timezone("UTC", UsageRecord.created_at))  # naive UTC
+    rows = db.execute(
+        select(day, UsageRecord.provider, UsageRecord.kind, func.sum(UsageRecord.quantity))
+        .where(UsageRecord.user_id == user_id, UsageRecord.created_at >= since)
+        .group_by(day, UsageRecord.provider, UsageRecord.kind)
+    ).all()
+    days: dict[int, float] = {}
+    months: dict[str, float] = {}
+    voice_min = tokens = 0.0
+    for d, p, k, q in rows:
+        usd = _price(p, k, q or 0)
+        if d >= start.replace(tzinfo=None):
+            days[d.day] = days.get(d.day, 0) + usd
+            if k == "voice_minutes":
+                voice_min += q or 0
+            elif k.startswith("llm_"):
+                tokens += q or 0
+        else:
+            key = d.strftime("%Y-%m")
+            months[key] = months.get(key, 0) + usd
+    sessions = db.scalar(
+        select(func.count(func.distinct(UsageRecord.session_id))).where(
+            UsageRecord.user_id == user_id, UsageRecord.created_at >= start, UsageRecord.kind == "voice_minutes"
+        )
+    ) or 0
+    previous = []
+    for i in (1, 2, 3):
+        key = _month_back(start, i).strftime("%Y-%m")
+        previous.append({"month": key, "usd": round(months.get(key, 0), 2)})
+    return {
+        "days": [{"day": d, "usd": round(days.get(d, 0), 3)} for d in range(1, n.day + 1)],
+        "voice_minutes": round(voice_min, 1),
+        "llm_tokens": int(tokens),
+        "sessions": sessions,
+        "previous": previous,
+    }
+
+
+def everyone(db: Session, settings: Settings, now: datetime | None = None) -> list[tuple[uuid.UUID, Spend]]:
+    """This month's spend of every account with usage, highest first (owner's view)."""
+    rows = db.execute(
+        select(UsageRecord.user_id, UsageRecord.provider, UsageRecord.kind, func.sum(UsageRecord.quantity))
+        .where(UsageRecord.created_at >= month_start(now))
+        .group_by(UsageRecord.user_id, UsageRecord.provider, UsageRecord.kind)
+    ).all()
+    out: dict[uuid.UUID, Spend] = {}
+    for uid, p, k, q in rows:
+        sp = out.setdefault(uid, Spend(0.0, 0.0, settings.monthly_budget_usd))
+        if k == "voice_minutes":
+            sp.voice += _price(p, k, q or 0)
+        else:
+            sp.evaluation += _price(p, k, q or 0)
+    return sorted(out.items(), key=lambda kv: -kv[1].total)

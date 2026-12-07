@@ -38,7 +38,26 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     name: Mapped[str | None] = mapped_column(String(120))
+    # The server owner: may use the API keys in the server's .env. Everyone else brings their own
+    # (user_api_keys). The first account on a server gets it.
+    server_keys: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = created_at()
+
+
+class UserApiKey(Base):
+    """A learner's own provider key, encrypted with the server secret (app/keys.py). The plain key
+    is never returned to the browser: only the last 4 characters."""
+
+    __tablename__ = "user_api_keys"
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # openai | anthropic | gemini
+    provider: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ciphertext: Mapped[str] = mapped_column(Text)
+    last4: Mapped[str] = mapped_column(String(8))
+    # When the provider last accepted it (None: couldn't check when it was saved).
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, server_default=func.now())
 
 
 class Profile(Base):

@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://ingleis:ingleis@localhost:5442/ingleis"
     # Sign the login tokens. Change it on any real deployment (any long random string).
     jwt_secret: str = "dev-only-secret-change-me-0000000000000000"
+    # Encrypts the learners' own API keys in the database. Empty: derived from JWT_SECRET. Changing
+    # it (or JWT_SECRET when this is empty) makes saved keys unreadable: learners re-enter them.
+    keys_secret: str | None = None
     jwt_ttl_minutes: int = 60 * 24 * 30
     # Self-hosted for yourself? Turn sign-ups off after creating your account.
     signups_open: bool = True

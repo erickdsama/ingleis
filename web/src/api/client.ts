@@ -345,3 +345,35 @@ export type Usage = {
   cheap: boolean;
   cheap_from_usd: number;
 };
+
+export type KeySource = "own" | "server" | "none";
+
+export type Setup = {
+  keys: {
+    id: "openai" | "anthropic" | "gemini";
+    name: string;
+    env: string;
+    use: string;
+    url: string;
+    hint: string;
+    source: KeySource;
+    last4: string | null;
+    verified: boolean | null;
+    broken: boolean;
+  }[];
+  server_keys: boolean;
+  voice_ready: boolean;
+  evaluation_ready: boolean;
+  voice: { id: string; label: string };
+  monthly_budget_usd: number;
+};
+
+export type UsageDetail = Usage & {
+  days: { day: number; usd: number }[];
+  voice_minutes: number;
+  llm_tokens: number;
+  sessions: number;
+  previous: { month: string; usd: number }[];
+  paid_by: Record<string, KeySource>;
+  accounts: { email: string; month_usd: number; own_keys: boolean; server_keys: boolean }[] | null;
+};

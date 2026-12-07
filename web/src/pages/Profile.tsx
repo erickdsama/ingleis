@@ -97,25 +97,23 @@ export default function Profile({ profile, onChange }: { profile: UserProfile; o
         </Link>
       </div>
       {error && <p className="error">{error}</p>}
-      {usage && usage.budget_usd > 0 && (
-        <div className="card surface" style={{ gap: 10 }}>
+      {usage && (
+        <Link to="/perfil/gastos" className="card surface" style={{ gap: 10 }}>
           <span className="row between">
-            <span className="mono muted">Gasto de este mes</span>
-            {usage.cheap && <Tag dot={C.mustard}>Modo ahorro</Tag>}
+            <span className="mono muted">Gastos de este mes</span>
+            {usage.cheap ? <Tag dot={C.mustard}>Modo ahorro</Tag> : <Round icon="arrow" size={34} />}
           </span>
           <span className="row between" style={{ alignItems: "baseline" }}>
             <span className="h-md">${usage.month_usd.toFixed(2)}</span>
-            <span className="mono muted">de ${usage.budget_usd.toFixed(0)}</span>
+            {usage.budget_usd > 0 && <span className="mono muted">de ${usage.budget_usd.toFixed(0)}</span>}
           </span>
-          <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
-            <span style={{ display: "block", height: "100%", width: `${Math.min(100, (usage.month_usd / usage.budget_usd) * 100)}%`, background: usage.cheap ? C.mustard : C.aqua }} />
-          </span>
-          <span style={{ fontSize: 14, color: C.muted }}>
-            {usage.cheap
-              ? "Ya casi llegas a tu tope. Mientras, usamos la voz y el análisis más baratos. Se reinicia el día 1."
-              : `Voz $${usage.voice_usd.toFixed(2)} · análisis $${usage.evaluation_usd.toFixed(2)}. Desde $${usage.cheap_from_usd.toFixed(0)} cambiamos a modo ahorro.`}
-          </span>
-        </div>
+          {usage.budget_usd > 0 && (
+            <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
+              <span style={{ display: "block", height: "100%", width: `${Math.min(100, (usage.month_usd / usage.budget_usd) * 100)}%`, background: usage.cheap ? C.mustard : C.aqua }} />
+            </span>
+          )}
+          <span style={{ fontSize: 14, color: C.muted }}>Por día, voz y correcciones, y quién paga →</span>
+        </Link>
       )}
       <div className="card surface" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div className="list-row"><span>Correo</span><span className="mono muted" style={{ textTransform: "none" }}>{email}</span></div>

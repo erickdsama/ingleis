@@ -20,6 +20,7 @@ import (
 
 	"github.com/erickdsama/ingleis/worker/internal/audio"
 	"github.com/erickdsama/ingleis/worker/internal/jobs"
+	"github.com/erickdsama/ingleis/worker/internal/keys"
 	"github.com/erickdsama/ingleis/worker/internal/llm"
 )
 
@@ -52,20 +53,38 @@ func main() {
 		return
 	}
 
-	// With an Anthropic key the evaluator is Claude; without one, a fake that keeps the pipeline
-	// working for development (its corrections are placeholders).
+	// Each learner's evaluation runs on their own Anthropic key (saved encrypted in Perfil); the
+	// server's ANTHROPIC_API_KEY is only for the owner. A server without any key is a development
+	// install: a fake evaluator keeps the pipeline working (its corrections are placeholders).
 	model := env("EVAL_MODEL", "claude-opus-5-5")
-	var client llm.Client = llm.Fake{}
-	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" && env("LLM_PROVIDER", "anthropic") == "anthropic" {
-		client = llm.NewClaude(key, model)
+	cheapModel := env("EVAL_MODEL_CHEAP", "claude-sonnet-5-5")
+	serverKey := os.Getenv("ANTHROPIC_API_KEY")
+	secret := env("KEYS_SECRET", env("JWT_SECRET", keys.DevSecret))
+	devInstall := serverKey == "" && os.Getenv("OPENAI_API_KEY") == "" && os.Getenv("GEMINI_API_KEY") == ""
+	var fallback llm.Client = llm.Fake{}
+	var clients llm.Factory
+	if env("LLM_PROVIDER", "anthropic") == "anthropic" {
+		clients = func(ctx context.Context, userID string) (llm.Client, error) {
+			key, err := keys.Anthropic(ctx, pool, secret, serverKey, userID)
+			if err != nil {
+				return nil, err
+			}
+			if key != "" {
+				return llm.NewClaude(key, model), nil
+			}
+			if devInstall {
+				return llm.Fake{}, nil
+			}
+			return nil, llm.ErrNoKey
+		}
 	} else {
 		model = "fake"
 	}
 
 	workers := river.NewWorkers()
 	// Personal scenarios are short creative writing: always the cheaper model.
-	river.AddWorker(workers, &jobs.PlanScenariosWorker{Pool: pool, LLM: client, Model: env("EVAL_MODEL_CHEAP", "claude-sonnet-5-5")})
-	river.AddWorker(workers, &jobs.EvaluateWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090")), LLM: client, Model: model, CheapModel: env("EVAL_MODEL_CHEAP", "claude-sonnet-5-5")})
+	river.AddWorker(workers, &jobs.PlanScenariosWorker{Pool: pool, LLM: fallback, Clients: clients, Model: cheapModel})
+	river.AddWorker(workers, &jobs.EvaluateWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090")), LLM: fallback, Clients: clients, Model: model, CheapModel: cheapModel})
 
 	rc, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		// Whisper is CPU-heavy: one evaluation at a time by default.
@@ -77,7 +96,7 @@ func main() {
 		log.Error("river client", "err", err)
 		os.Exit(1)
 	}
-	log.Info("worker starting", "llm", client.Name(), "model", model)
+	log.Info("worker starting", "per_learner_keys", clients != nil, "server_key", serverKey != "", "model", model)
 	if err := rc.Start(ctx); err != nil {
 		log.Error("river start", "err", err)
 		os.Exit(1)

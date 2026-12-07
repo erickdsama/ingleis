@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from .. import catalog, queue, voice
+from .. import catalog, keys, queue, voice
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error, get_owned
 from ..budget import month_spend
@@ -133,6 +133,8 @@ def start_session(session_id: uuid.UUID, body: StartIn, user: CurrentUser, db: D
     tutor lines when resuming) and returns a short-lived voice credential."""
     settings = get_settings()
     s = _session(db, session_id, user)
+    if not keys.voice_ready(keys.effective(db, user, settings), settings):
+        raise api_error(409, "keys_needed", "Add your own voice key in Perfil > Tus llaves")
     if s.status in ("connecting", "live"):
         stale = not s.last_heartbeat_at or now() - s.last_heartbeat_at > timedelta(seconds=settings.heartbeat_timeout_seconds)
         if s.active_client_id != body.client_id and not (body.take_over or stale):
@@ -162,8 +164,9 @@ def start_session(session_id: uuid.UUID, body: StartIn, user: CurrentUser, db: D
         minutes=max(1, round(remaining / 60_000)),
         previous_turns=previous,
     )
-    provider = voice.choose(settings, cheap=month_spend(db, user.id, settings).cheap)
-    cred = voice.mint(settings, provider, instructions=instructions, relay_url=f"/v1/sessions/{s.id}/gpt-live")
+    eff = keys.effective(db, user, settings)
+    provider = voice.choose(eff, cheap=month_spend(db, user.id, settings).cheap)
+    cred = voice.mint(eff, provider, instructions=instructions, relay_url=f"/v1/sessions/{s.id}/gpt-live")
     s.provider, s.model, s.voice = provider.id, provider.model, provider.voice
     s.prompt_version = SESSION_PROMPT_VERSION
     s.instructions = instructions
@@ -187,7 +190,7 @@ def gpt_live_offer(session_id: uuid.UUID, body: SdpIn, user: CurrentUser, db: DB
     _require_client(s, body.client_id)
     if s.status != "connecting" or s.provider != "gpt_live" or not s.instructions:
         raise api_error(409, "not_connecting", "Start the session first")
-    out = voice.gpt_live_session(get_settings(), instructions=s.instructions, sdp=body.sdp)
+    out = voice.gpt_live_session(keys.effective(db, user, get_settings()), instructions=s.instructions, sdp=body.sdp)
     db.add(SessionEvent(session_id=s.id, type="provider_session", t_ms=s.active_ms, payload={"id": out["session_id"]}))
     db.commit()
     return {"sdp": out["sdp"]}

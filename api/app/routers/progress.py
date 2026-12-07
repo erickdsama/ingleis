@@ -100,7 +100,7 @@ def get_evaluation(session_id: uuid.UUID, user: CurrentUser, db: DB):
         session_status=s.status,
         insufficient=ev.insufficient,
         # Internal errors stay in the server log; the learner only needs to know it failed.
-        error="evaluation_failed" if ev.status == "failed" else None,
+        error=("no_key" if (ev.error or "").startswith("no_key") else "evaluation_failed") if ev.status == "failed" else None,
         attempts=ev.attempts,
         content=ev.content,
         delivery=ev.delivery,
@@ -558,3 +558,61 @@ def usage(user: CurrentUser, db: DB):
         cheap=sp.cheap,
         cheap_from_usd=round(sp.budget * CHEAP_FROM, 2),
     )
+
+
+class DayUsd(BaseModel):
+    day: int
+    usd: float
+
+
+class MonthUsd(BaseModel):
+    month: str
+    usd: float
+
+
+class AccountSpend(BaseModel):
+    email: str
+    month_usd: float
+    own_keys: bool
+    server_keys: bool
+
+
+class UsageDetailOut(UsageOut):
+    days: list[DayUsd]
+    voice_minutes: float
+    llm_tokens: int
+    sessions: int
+    previous: list[MonthUsd]
+    # Who pays: "own" (the learner's key), "server" (the owner's .env) or "none", per provider.
+    paid_by: dict[str, str]
+    # Owner only: every account's spend this month, to see who uses what.
+    accounts: list[AccountSpend] | None = None
+
+
+@router.get("/usage/detail", response_model=UsageDetailOut)
+def usage_detail(user: CurrentUser, db: DB):
+    """The Gastos screen: this month by day and kind, the last 3 months, and who pays."""
+    from .. import budget, keys
+    from ..models import User, UserApiKey
+
+    s = get_settings()
+    base = usage(user, db)
+    d = budget.detail(db, user.id, s)
+    accounts = None
+    if user.server_keys:
+        spends = dict(budget.everyone(db, s))
+        with_keys = set(db.scalars(select(UserApiKey.user_id).distinct()))
+        users = db.scalars(select(User).order_by(User.created_at)).all()
+        accounts = sorted(
+            (
+                AccountSpend(
+                    email=u.email,
+                    month_usd=round(spends[u.id].total, 2) if u.id in spends else 0.0,
+                    own_keys=u.id in with_keys,
+                    server_keys=u.server_keys,
+                )
+                for u in users
+            ),
+            key=lambda a: -a.month_usd,
+        )
+    return UsageDetailOut(**base.model_dump(), **d, paid_by=keys.source(db, user, s), accounts=accounts)

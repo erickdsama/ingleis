@@ -64,13 +64,16 @@ def cache_key(text: str, prov: str, s: Settings) -> str:
 
 
 def cached(text: str, s: Settings) -> Speech | None:
-    prov = provider(s)
-    if prov == "browser":
-        return None
-    key = cache_key(text, prov, s)
-    path = Path(s.audio_dir) / key
-    if path.exists():
-        return Speech(path, key, prov, wav_seconds(path.read_bytes()), True)
+    """A recording already made for this phrase, by any provider (preferred one first). The cache
+    is shared: a phrase someone already paid for plays for everyone, keys or not."""
+    pref = provider(s)
+    for prov in [pref] + [p for p in ("gemini_tts", "openai_tts") if p != pref]:
+        if prov == "browser":
+            continue
+        key = cache_key(text, prov, s)
+        path = Path(s.audio_dir) / key
+        if path.exists():
+            return Speech(path, key, prov, wav_seconds(path.read_bytes()), True)
     return None
 
 

@@ -19,7 +19,7 @@ import httpx
 from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy import func, select
 
-from .. import shadowing, tts
+from .. import keys, shadowing, tts
 from ..budget import month_spend
 from ..config import get_settings
 from ..deps import DB, CurrentUser, api_error
@@ -107,7 +107,7 @@ def round_(user: CurrentUser, db: DB, item: str | None = Query(None, max_length=
     profile = db.get(Profile, user.id)
     if profile is None:
         raise api_error(404, "no_profile", "Finish onboarding first")
-    s = get_settings()
+    s = keys.effective(db, user, get_settings())  # the learner's own keys (or the server's for the owner)
     focus = _focus(db, user.id)
     items = shadowing.pick(db, profile, focus=focus, only=item)
     week_ago = now() - timedelta(days=7)
@@ -128,7 +128,7 @@ def phrase_audio(phrase_id: str, user: CurrentUser, db: DB):
     item = shadowing.resolve(db, user.id, phrase_id)
     if item is None:
         raise api_error(404, "not_found", "Phrase not found")
-    s = get_settings()
+    s = keys.effective(db, user, get_settings())
     hit = tts.cached(item.text, s)
     if hit is None:
         if tts.provider(s) == "browser":

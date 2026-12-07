@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     audio_dir: str = "./data/audio"
     # The audio service (whisper.cpp), used live by "say it again" in review.
     audio_url: str = "http://localhost:8090"
+    # Uploaded meetings: largest file accepted, and how long the recording (with other people's
+    # voices) may wait for the learner to pick their voice before it is deleted anyway.
+    meeting_max_mb: int = 300
+    meeting_keep_hours: int = 24
     # river (Go worker picks jobs from Postgres) | memory (tests)
     queue_backend: str = "river"
 

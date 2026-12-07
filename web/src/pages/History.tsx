@@ -12,10 +12,11 @@ const MODE_NAMES: Record<string, string> = {
   story: "Historia 4/3/2",
   free: "Plática libre",
   check: "Chequeo de la semana",
+  meeting: "Junta real",
 };
 const COLORS = [C.coral, C.aqua, C.mustard, C.periwinkle];
 const DONE = new Set(["finished", "evaluating", "evaluated", "failed"]);
-const STATUS: Record<string, string> = { paused: "En pausa", evaluating: "Analizando", failed: "Sin analizar" };
+const STATUS: Record<string, string> = { paused: "En pausa", evaluating: "Analizando", failed: "Sin analizar", transcribing: "Transcribiendo", choose_speaker: "Elige tu voz" };
 
 export default function History() {
   const [items, setItems] = useState<PracticeSession[] | null>(null);
@@ -94,7 +95,7 @@ export default function History() {
           <span className="mono muted" style={{ paddingTop: 6 }}>Tus sesiones</span>
           {items.map((s, i) => {
             return (
-              <Link key={s.id} to={DONE.has(s.status) ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-row">
+              <Link key={s.id} to={s.mode === "meeting" ? `/junta/${s.id}` : DONE.has(s.status) ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-row">
                 <span className="row" style={{ gap: 10 }}>
                   <span style={{ width: 10, height: 10, borderRadius: 5, background: COLORS[i % COLORS.length], flex: "none" }} />
                   <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>

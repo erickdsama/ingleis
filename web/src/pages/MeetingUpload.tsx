@@ -1,0 +1,139 @@
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import type { Meeting } from "../api/client";
+import { auth } from "../lib/auth";
+import { BottomNav, Cta, Mascot, TopTitle, C } from "../components/ui";
+
+const MAX_MB = 300;
+
+// Browsers leave file.type empty for some formats (often .m4a); the server only needs audio/ or video/.
+const BY_EXT: Record<string, string> = { m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", aac: "audio/aac", ogg: "audio/ogg", webm: "audio/webm", flac: "audio/flac", mp4: "video/mp4", mov: "video/quicktime" };
+
+function mimeOf(f: File) {
+  if (f.type.startsWith("audio/") || f.type.startsWith("video/")) return f.type;
+  return BY_EXT[f.name.split(".").pop()?.toLowerCase() ?? ""] ?? "audio/mp4";
+}
+
+/** Streams the file with progress (fetch can't report upload progress). */
+function send(file: File, title: string, onProgress: (p: number) => void): Promise<Meeting> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `/v1/meetings?title=${encodeURIComponent(title)}`);
+    x.setRequestHeader("Authorization", `Bearer ${auth.token() ?? ""}`);
+    x.setRequestHeader("Content-Type", mimeOf(file));
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => {
+      if (x.status === 201) return resolve(JSON.parse(x.responseText) as Meeting);
+      let code = `http_${x.status}`;
+      try {
+        code = JSON.parse(x.responseText)?.detail?.code ?? code;
+      } catch {
+        /* not json */
+      }
+      reject(new Error(code));
+    };
+    x.onerror = () => reject(new Error("network"));
+    x.send(file);
+  });
+}
+
+const ERRORS: Record<string, string> = {
+  too_large: `El archivo pesa más de ${MAX_MB} MB. Prueba solo el audio (m4a o mp3).`,
+  not_audio: "Ese archivo no es audio ni video.",
+  network: "Se cortó la conexión. Inténtalo otra vez.",
+};
+
+/** Upload a recording of a real meeting: it is evaluated like a practice session, only your part. */
+export default function MeetingUpload() {
+  const nav = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    setError(f.size > MAX_MB * 1024 * 1024 ? ERRORS.too_large : null);
+    setFile(f);
+    setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 80));
+  };
+
+  const go = async () => {
+    if (!file) return;
+    setError(null);
+    setProgress(0);
+    try {
+      const m = await send(file, title.trim(), setProgress);
+      nav(`/junta/${m.session_id}`);
+    } catch (e) {
+      setProgress(null);
+      setError(ERRORS[(e as Error).message] ?? "No pude subir el archivo. Inténtalo otra vez.");
+    }
+  };
+
+  const busy = progress !== null;
+  return (
+    <main className="screen">
+      <TopTitle title="Tu junta real" />
+      <div className="card periwinkle big" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span className="mono">Lo que dijiste de verdad</span>
+          <span className="h-md">Sube una junta donde hablaste en inglés y te corrijo solo a ti</span>
+        </span>
+        <Mascot color={C.mustard} size={72} rotate={-8} mood="wow" />
+      </div>
+
+      <div className="card surface" style={{ gap: 10 }}>
+        {[
+          "Sube el audio o video (Zoom, Meet, Teams, hasta 2 h).",
+          "Escucha un pedacito de cada voz y elige la tuya.",
+          "Te corrijo como en una práctica: tus arreglos van al repaso.",
+        ].map((t, i) => (
+          <span key={t} className="row" style={{ alignItems: "flex-start" }}>
+            <span className="mono" style={{ width: 26, height: 26, borderRadius: 13, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", background: [C.coral, C.aqua, C.mustard][i], color: C.bg }}>{i + 1}</span>
+            <span style={{ fontSize: 15, lineHeight: 1.35 }}>{t}</span>
+          </span>
+        ))}
+      </div>
+
+      <details className="card aqua">
+        <summary className="mono" style={{ cursor: "pointer" }}>Privacidad de los demás</summary>
+        <p style={{ fontSize: 14, lineHeight: 1.45, paddingTop: 6 }}>
+          Graba solo si los demás están de acuerdo. Todo se transcribe en tu propio servidor. La grabación se borra en
+          cuanto eliges tu voz (o a las 24 h). Al evaluador solo le llegan tus frases y, antes de cada una, un pedacito de
+          lo que te dijeron.
+        </p>
+      </details>
+
+      {file && (
+        <label className="field">
+          <span className="mono muted">Nombre de la junta</span>
+          <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+        </label>
+      )}
+      {error && <p className="error">{error}</p>}
+      <span className="spacer" />
+      <input ref={input} type="file" accept="audio/*,video/*,.m4a,.mp3,.mp4,.mov,.wav,.webm,.ogg" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      {busy ? (
+        <div className="card surface" style={{ gap: 10 }}>
+          <span className="row between">
+            <span className="mono">Subiendo</span>
+            <span className="mono">{Math.round((progress ?? 0) * 100)}%</span>
+          </span>
+          <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
+            <span style={{ display: "block", height: "100%", width: `${(progress ?? 0) * 100}%`, background: C.mustard, transition: "width 300ms" }} />
+          </span>
+        </div>
+      ) : file && !error ? (
+        <div className="cta-row">
+          <Cta tone="dark" icon={null} onClick={() => input.current?.click()}>Otro</Cta>
+          <Cta tone="white" icon="arrow" onClick={() => void go()}>Subir y analizar</Cta>
+        </div>
+      ) : (
+        <Cta tone="white" icon="plus" onClick={() => input.current?.click()}>Elegir archivo</Cta>
+      )}
+      <BottomNav />
+    </main>
+  );
+}

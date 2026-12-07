@@ -305,3 +305,21 @@ export type Usage = {
   cheap: boolean;
   cheap_from_usd: number;
 };
+
+export type MeetingSpeaker = { id: number; talk_ms: number; lines: number; sample_text: string | null };
+export type MeetingLine = { i: number; start_ms: number; end_ms: number; text: string; speaker: number };
+export type Meeting = {
+  session_id: string;
+  status: string;
+  title: string;
+  duration_ms: number;
+  bytes: number;
+  created_at: string;
+  speakers: MeetingSpeaker[];
+  guess: number | null;
+  confident: boolean;
+  lines: MeetingLine[];
+  audio: boolean;
+  chosen: number[] | null;
+  error: string | null;
+};

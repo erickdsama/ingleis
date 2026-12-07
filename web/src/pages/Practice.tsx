@@ -28,6 +28,8 @@ const DECK: Mode[] = [
     what: "Platica de lo que quieras. Te damos 3 ideas por si no sabes por dónde empezar.", mascot: { color: C.mustard, mood: "smile" } },
   { mode: "structures", title: "Estructuras", tag: "Para ti", bg: C.mustard, ink: C.bg,
     what: "Una plática donde vas a usar mucho la que elijas.", mascot: { color: C.coral, mood: "oh" } },
+  { mode: "meeting", title: "Tu junta real", tag: "Subir", bg: C.surface, ink: C.white,
+    what: "Sube la grabación de una junta donde hablaste en inglés. Te corrijo solo a ti.", mascot: { color: C.mustard, mood: "wow" } },
 ];
 
 /** Practice on your own: pick the length, then a mode. The server picks the topic from the profile. */
@@ -160,6 +162,8 @@ export default function Practice() {
                       ) : (
                         d.mode === "situation" ? (
                           <Cta tone="white" icon="arrow" to="/practicar/situaciones">Elegir situación</Cta>
+                        ) : d.mode === "meeting" ? (
+                          <Cta tone="white" icon="plus" to="/practicar/junta">Subir grabación</Cta>
                         ) : (
                           <Cta tone={d.bg === C.bg ? "white" : "dark"} icon="mic" disabled={busy} onClick={() => void go(d.mode)}>
                             {busy ? "Preparando…" : `Empezar · ${minutes} min`}

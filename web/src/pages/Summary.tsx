@@ -8,6 +8,7 @@ function mins(ms: number) {
   return (ms / 60000).toFixed(1).replace(/\.0$/, "");
 }
 
+const MEETING_STEPS = ["Juntando tus frases de la junta", "Buscando muletillas y pausas", "Revisando gramática y estructura", "Eligiendo tus 3 arreglos más útiles", "Actualizando tu mapa de habilidades"];
 const STEPS = ["Transcribiendo tu audio", "Buscando muletillas y pausas", "Revisando gramática y estructura", "Eligiendo tus 3 arreglos más útiles", "Actualizando tu mapa de habilidades"];
 
 /** After a session: "analyzing" while the worker runs, then the result. Sessions finished before
@@ -57,6 +58,8 @@ export default function Summary() {
   }, [ev?.status, load]);
 
   if (!s) return <main className="screen" />;
+  const meeting = s.mode === "meeting";
+  const steps = meeting ? MEETING_STEPS : STEPS;
   const total = s.user_speech_ms + s.tutor_speech_ms;
   const share = total ? Math.round((s.user_speech_ms / total) * 100) : null;
   const header = (title: string) => (
@@ -72,23 +75,23 @@ export default function Summary() {
   };
 
   if (!ev || ev.status === "queued") {
-    const step = Math.min(STEPS.length - 1, Math.floor(tick / 3));
+    const step = Math.min(steps.length - 1, Math.floor(tick / 3));
     return (
       <main className="screen">
         <span className="mono muted">{Math.max(1, Math.round(s.active_ms / 60000))} min · {String(s.plan.title ?? "Sesión")}</span>
-        <h1 className="h-xl" style={{ fontSize: 56 }}>¡Buena plática!</h1>
+        <h1 className="h-xl" style={{ fontSize: 56 }}>{meeting ? "Tu junta" : "¡Buena plática!"}</h1>
         <div className="card coral big" style={{ flexDirection: "row", alignItems: "center" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span className="mono">Mientras esperas</span>
             <span className="h-md">
-              {share !== null ? `Hablaste ${share}% del tiempo` : `Practicaste ${mins(s.active_ms)} min`}
+              {share !== null ? `Hablaste ${share}% ${meeting ? "de la junta" : "del tiempo"}` : `Practicaste ${mins(s.active_ms)} min`}
             </span>
           </span>
           <Mascot color={C.aqua} size={84} rotate={-8} mood="smile" />
         </div>
         <div className="card surface" style={{ flex: "1 1 auto", gap: 14 }}>
-          <span className="mono muted">Analizando tu sesión · ~1 a 3 min</span>
-          {STEPS.map((t, i) => (
+          <span className="mono muted">{meeting ? "Analizando tus frases" : "Analizando tu sesión"} · ~1 a 3 min</span>
+          {steps.map((t, i) => (
             <span key={t} className="row" style={{ opacity: i > step ? 0.4 : 1, justifyContent: "flex-start" }}>
               <span
                 style={{
@@ -103,7 +106,7 @@ export default function Summary() {
           ))}
           <span className="spacer" />
           <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
-            <span style={{ display: "block", height: "100%", width: `${((step + 1) / STEPS.length) * 100}%`, background: C.mustard, transition: "width 600ms" }} />
+            <span style={{ display: "block", height: "100%", width: `${((step + 1) / steps.length) * 100}%`, background: C.mustard, transition: "width 600ms" }} />
           </span>
         </div>
         <span className="mono muted" style={{ textAlign: "center" }}>Puedes salir, te aviso en el inicio</span>
@@ -118,7 +121,7 @@ export default function Summary() {
         {header("Ups")}
         <div className="card coral big">
           <span className="mono">No se pudo analizar</span>
-          <span className="h-md">Tu audio sigue guardado</span>
+          <span className="h-md">{meeting ? "Tus frases siguen guardadas" : "Tu audio sigue guardado"}</span>
           <p>Puede ser que el servicio de audio o el evaluador no respondieron. Inténtalo otra vez.</p>
         </div>
         <span className="spacer" />
@@ -138,7 +141,7 @@ export default function Summary() {
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="mono">{String(s.plan.title ?? "Sesión")} · {Math.max(1, Math.round(s.active_ms / 60000))} min</span>
           <span className="h-md">
-            {diagnostic && c ? `Tu nivel hoy: ${c.level_estimate}` : share !== null ? `Hablaste ${share}% del tiempo` : "Sesión analizada"}
+            {diagnostic && c ? `Tu nivel hoy: ${c.level_estimate}` : share !== null ? `Hablaste ${share}% ${meeting ? "de la junta" : "del tiempo"}` : "Sesión analizada"}
           </span>
         </span>
         <Mascot color={C.aqua} size={84} rotate={-8} mood="smile" />
@@ -185,7 +188,7 @@ export default function Summary() {
 
       {/* Everything else stays one tap away, so the first look is just: how did I do, and what do I fix. */}
       <details className="card surface">
-        <summary className="mono muted" style={{ cursor: "pointer" }}>Ver detalles de la sesión</summary>
+        <summary className="mono muted" style={{ cursor: "pointer" }}>{meeting ? "Ver detalles de la junta" : "Ver detalles de la sesión"}</summary>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 10 }}>
           {c && <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.summary_es}</p>}
           {d && (
@@ -222,7 +225,7 @@ export default function Summary() {
               <span className="mono muted">Transcripción</span>
               {ev.turns.map((t, i) => (
                 <p key={i} style={{ fontSize: 14, color: t.speaker === "learner" ? C.white : C.aqua }}>
-                  <span className="mono muted" style={{ fontSize: 10 }}>{t.speaker === "learner" ? "Tú" : "Compañero"} · </span>
+                  <span className="mono muted" style={{ fontSize: 10 }}>{t.speaker === "learner" ? "Tú" : meeting ? "Antes de ti" : "Compañero"} · </span>
                   {t.text}
                 </p>
               ))}

@@ -25,6 +25,8 @@ import Results from "./pages/Results";
 import Review from "./pages/Review";
 import Room from "./pages/Room";
 import Summary from "./pages/Summary";
+import Meeting from "./pages/Meeting";
+import MeetingUpload from "./pages/MeetingUpload";
 
 /** Signed-in area: loads the profile once and sends unfinished onboarding to its flow. */
 function App() {
@@ -58,6 +60,8 @@ function App() {
       <Route path="/tips/:id/drill" element={<Drill />} />
       <Route path="/practicar/situaciones" element={<Situations />} />
       <Route path="/perfil/llaves" element={<Keys />} />
+      <Route path="/practicar/junta" element={<MeetingUpload />} />
+      <Route path="/junta/:id" element={<Meeting />} />
       <Route path="/sesion/:id" element={<Room />} />
       <Route path="/sesion/:id/resumen" element={<Summary />} />
       <Route path="*" element={<Navigate to="/" replace />} />

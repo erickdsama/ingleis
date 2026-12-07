@@ -1,4 +1,5 @@
-// Worker for long-running jobs (River on Postgres): session evaluation and personal scenarios.
+// Worker for long-running jobs (River on Postgres): session evaluation, uploaded meetings and
+// personal scenarios.
 //
 //	worker migrate   apply River's tables (run before the API enqueues anything)
 //	worker           run the job processor
@@ -65,6 +66,7 @@ func main() {
 	workers := river.NewWorkers()
 	// Personal scenarios are short creative writing: always the cheaper model.
 	river.AddWorker(workers, &jobs.PlanScenariosWorker{Pool: pool, LLM: client, Model: env("EVAL_MODEL_CHEAP", "claude-sonnet-5-5")})
+	river.AddWorker(workers, &jobs.TranscribeMeetingWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090"))})
 	river.AddWorker(workers, &jobs.EvaluateWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090")), LLM: client, Model: model, CheapModel: env("EVAL_MODEL_CHEAP", "claude-sonnet-5-5")})
 
 	rc, err := river.NewClient(riverpgxv5.New(pool), &river.Config{

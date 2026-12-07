@@ -11,7 +11,7 @@ pub const PAUSE_MAX_MS: u64 = 12_000;
 /// A gap longer than this splits "speaking time" (the learner stopped talking).
 const TURN_GAP_MS: u64 = 3_000;
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
 pub struct Word {
     pub text: String,
     pub start_ms: u64,

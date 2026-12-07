@@ -188,7 +188,7 @@ export function BottomNav() {
   ];
   // Skills and grammar tips live under Progreso.
   const { pathname } = useLocation();
-  const section = /^\/(habilidades|tips)(\/|$)/.test(pathname) ? "/historial" : pathname === "/plan" ? "/" : pathname.startsWith("/practicar/") ? "/practicar" : null;
+  const section = /^\/(habilidades|tips)(\/|$)/.test(pathname) ? "/historial" : pathname === "/plan" ? "/" : pathname.startsWith("/practicar/") || pathname.startsWith("/junta/") ? "/practicar" : null;
   return (
     <nav className="bottom-nav">
       {items.map((it) => (

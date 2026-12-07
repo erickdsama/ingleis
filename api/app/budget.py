@@ -29,7 +29,7 @@ LLM_PRICES: dict[str, tuple[float, float]] = {
 LLM_DEFAULT = LLM_PRICES["claude-opus-5-5"]  # unknown Claude model: assume the dearest we use
 
 # USD per active minute, measured in the lab (Dec 2026, 8-min sessions); mirrors voice.available().
-VOICE_PRICES: dict[str, float] = {"gpt_live": 0.05, "realtime_mini": 0.025, "gemini_live": 0.045, "fake": 0.0}
+VOICE_PRICES: dict[str, float] = {"gpt_live": 0.05, "realtime_mini": 0.025, "gemini_live": 0.045, "local": 0.0, "fake": 0.0}
 
 
 def month_start(now: datetime | None = None) -> datetime:
@@ -41,7 +41,8 @@ def _price(provider: str, kind: str, qty: float) -> float:
     if kind == "voice_minutes":
         return qty * VOICE_PRICES.get(provider, 0.05)
     if kind in ("llm_input_tokens", "llm_output_tokens"):
-        if provider in ("fake", ""):
+        # Local models (free mode) are stored as "local/<model>": no bill.
+        if provider in ("fake", "") or provider.startswith("local/"):
             return 0.0
         inp, out = LLM_PRICES.get(provider, LLM_DEFAULT)
         return qty / 1_000_000 * (inp if kind == "llm_input_tokens" else out)

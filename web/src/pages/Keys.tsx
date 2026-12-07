@@ -9,11 +9,11 @@ const ERR: Record<string, string> = {
   key_invalid: "Las llaves no llevan espacios.",
 };
 
-function status(k: Key) {
+function status(k: Key, freeMode = false) {
   if (k.source === "own") return { dot: C.aqua, label: `Tuya · ····${k.last4}` };
   if (k.source === "server") return { dot: C.periwinkle, label: "Del servidor" };
   if (k.broken) return { dot: C.coral, label: "Vuelve a ponerla" };
-  return { dot: C.coral, label: k.id === "gemini" ? "Opcional" : "Falta" };
+  return { dot: C.coral, label: k.id === "gemini" || freeMode ? "Opcional" : "Falta" };
 }
 
 /** Each learner brings their own API keys, so nobody spends someone else's credit. They are
@@ -69,11 +69,25 @@ export default function Keys() {
         </span>
         <Mascot color={C.mustard} size={60} mood="smile" />
       </div>
+      {setup?.local && (setup.local.voice || setup.local.evaluation) && (
+        <div className="card surface" style={{ gap: 6 }}>
+          <div className="row between">
+            <span className="h-sm">Modo gratis</span>
+            <Tag dot={C.aqua}>{setup.voice.id === "local" ? "lo usas ahora" : "disponible"}</Tag>
+          </div>
+          <span className="muted" style={{ fontSize: 14 }}>
+            Este servidor tiene sus propios modelos
+            {setup.local.voice && setup.local.evaluation ? " para la voz y la evaluación" : setup.local.voice ? " para la voz" : " para la evaluación"}.
+            Puedes practicar sin llaves y no cuesta nada. Las llaves de abajo son opcionales y suenan más natural.
+          </span>
+        </div>
+      )}
       {setup && !setup.voice_ready && (
         <p className="error">Sin llave de voz no puedes practicar todavía. Empieza por OpenAI.</p>
       )}
       {setup?.keys.map((k) => {
-        const st = status(k);
+        const free = k.id === "anthropic" ? !!setup.local?.evaluation : !!setup.local?.voice;
+        const st = status(k, free);
         const editing = open === k.id;
         return (
           <div key={k.id} className="card surface" style={{ gap: 8 }}>
@@ -83,7 +97,7 @@ export default function Keys() {
             </button>
             <span className="muted" style={{ fontSize: 14 }}>
               {k.use}
-              {k.source !== "none" && setup.voice.id !== "none" && ((k.id === "openai" && setup.voice.id !== "gemini_live") || (k.id === "gemini" && setup.voice.id === "gemini_live"))
+              {k.source !== "none" && setup.voice.id !== "none" && ((k.id === "openai" && ["gpt_live", "realtime_mini"].includes(setup.voice.id)) || (k.id === "gemini" && setup.voice.id === "gemini_live"))
                 ? " · la que usas ahora"
                 : ""}
             </span>

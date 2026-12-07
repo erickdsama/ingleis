@@ -142,3 +142,18 @@ def test_public_tunnel_needs_a_code(client):
     s.lab_access_code = "secret"
     ok = c.post("/v1/lab/credential", json={"provider": "fake"}, headers=tunnel | {"X-Lab-Code": "secret"})
     assert ok.status_code == 200
+
+
+def test_local_voice_ticket(client):
+    import jwt
+
+    c, s = client
+    s.local_voice = True
+    ids = [p["id"] for p in c.get("/v1/lab/providers").json()["providers"]]
+    assert ids == ["local"]
+    cred = c.post("/v1/lab/credential", json={"provider": "local"}).json()
+    assert cred["transport"] == "local-ws" and cred["connect_url"] == "/local-voice/ws"
+    claims = jwt.decode(cred["token"], s.jwt_secret, algorithms=["HS256"], audience="ingleis-local-voice")
+    assert "English" in claims["ins"] and claims["voice"] == "af_heart"
+    with pytest.raises(jwt.InvalidAudienceError):
+        jwt.decode(cred["token"], s.jwt_secret, algorithms=["HS256"], audience="something-else")

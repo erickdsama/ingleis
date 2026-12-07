@@ -1,0 +1,6 @@
+# Tests run without the models (fakes stand in for Whisper, Kokoro and the LLM).
+fastapi==0.165.2
+httpx==0.29.0
+pyjwt==2.15.1
+numpy<3
+pytest==9.1.1

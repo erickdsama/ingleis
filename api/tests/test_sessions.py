@@ -84,7 +84,7 @@ def test_resume_prompt_carries_last_tutor_lines(api, auth, monkeypatch):
     onboarded(api, auth)
     seen = {}
 
-    def fake_mint(settings, provider, *, instructions, relay_url):
+    def fake_mint(settings, provider, *, instructions, relay_url, **_):
         seen["instructions"] = instructions
         from app.voice import fake_credential
         return fake_credential()

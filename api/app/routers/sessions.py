@@ -166,7 +166,7 @@ def start_session(session_id: uuid.UUID, body: StartIn, user: CurrentUser, db: D
     )
     eff = keys.effective(db, user, settings)
     provider = voice.choose(eff, cheap=month_spend(db, user.id, settings).cheap)
-    cred = voice.mint(eff, provider, instructions=instructions, relay_url=f"/v1/sessions/{s.id}/gpt-live")
+    cred = voice.mint(eff, provider, instructions=instructions, relay_url=f"/v1/sessions/{s.id}/gpt-live", session_id=str(s.id))
     s.provider, s.model, s.voice = provider.id, provider.model, provider.voice
     s.prompt_version = SESSION_PROMPT_VERSION
     s.instructions = instructions

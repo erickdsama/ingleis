@@ -51,6 +51,8 @@ export function createProvider(
       return new RealtimeMini(source, mic, ctx, hooks);
     case "websocket-token":
       return new GeminiLive(source, mic, ctx, hooks);
+    case "local-ws":
+      return new LocalVoice(source, mic, ctx, hooks);
     default:
       return new BrowserVoice(source, hooks);
   }
@@ -479,6 +481,189 @@ class GeminiLive implements VoiceProvider {
     this.ws?.close();
     this.out.disconnect();
     return { ...this.usage };
+  }
+}
+
+/** Free mode: our own voice-local service (Whisper + local LLM + Kokoro) over a WebSocket on the
+ * same origin. Binary frames both ways: 16 kHz PCM16 up, 24 kHz PCM16 down. Turn detection and
+ * barge-in happen on the server; "interrupted" tells us to drop what is still queued. */
+class LocalVoice implements VoiceProvider {
+  private ws: WebSocket | null = null;
+  private node: AudioWorkletNode | null = null;
+  private src: MediaStreamAudioSourceNode | null = null;
+  private out: GainNode;
+  private analyser: AnalyserNode;
+  private buf = new Float32Array(512);
+  private playhead = 0;
+  private playing = new Set<AudioBufferSourceNode>();
+  private pending: Float32Array[] = [];
+  private pendingLen = 0;
+  private usage: Record<string, unknown> | null = null;
+  private closing = false;
+  private usageArrived: ((u: Record<string, unknown> | null) => void) | null = null;
+
+  constructor(
+    private source: Source,
+    private mic: MediaStream,
+    private ctx: AudioContext,
+    private hooks: Hooks,
+  ) {
+    this.out = ctx.createGain();
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.out.connect(ctx.destination);
+    this.out.connect(this.analyser);
+  }
+
+  async connect() {
+    const cred = await this.source.credential();
+    const url = new URL(cred.connect_url, window.location.href);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(url);
+    ws.binaryType = "arraybuffer";
+    this.ws = ws;
+    await new Promise<void>((resolve, reject) => {
+      // The first connection after starting the server can wait for the models to load.
+      const timer = setTimeout(() => reject(new Error("local voice timeout")), 20_000);
+      ws.onopen = () => ws.send(JSON.stringify({ type: "start", ticket: cred.token }));
+      ws.onerror = () => reject(new Error("local voice unreachable"));
+      ws.onclose = (e) => {
+        clearTimeout(timer);
+        if (!this.closing) {
+          reject(new Error(`local voice closed ${e.code}`));
+          this.hooks.dropped();
+        }
+        this.usageArrived?.(this.usage);
+      };
+      ws.onmessage = (m) => {
+        if (typeof m.data !== "string") {
+          this.play(new Uint8Array(m.data as ArrayBuffer));
+          return;
+        }
+        const msg = JSON.parse(m.data);
+        if (msg.type === "ready") {
+          clearTimeout(timer);
+          resolve();
+        }
+        this.onMessage(msg);
+      };
+    });
+    await this.startMic();
+  }
+
+  private onMessage(msg: Record<string, any>) {
+    switch (msg.type) {
+      case "transcript":
+        this.hooks.transcript(msg.who, msg.text ?? "", Boolean(msg.append));
+        break;
+      case "interrupted":
+        this.stopPlayback();
+        break;
+      case "usage":
+        this.usage = { ...msg, type: undefined };
+        this.usageArrived?.(this.usage);
+        break;
+      case "error":
+        this.hooks.error(msg.message ?? "error");
+        break;
+    }
+  }
+
+  hold(on: boolean) {
+    this.send({ type: "hold", on });
+  }
+
+  notify(text: string) {
+    this.send({ type: "notify", text });
+  }
+
+  private send(msg: unknown) {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  private async startMic() {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
+    await this.ctx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+    this.src = this.ctx.createMediaStreamSource(this.mic);
+    this.node = new AudioWorkletNode(this.ctx, "ingleis-tap");
+    this.node.port.onmessage = (e) => this.onMicFrame(e.data as Float32Array);
+    this.src.connect(this.node);
+  }
+
+  /** ~100 ms batches, resampled to 16 kHz PCM16, sent as binary frames. */
+  private onMicFrame(frame: Float32Array) {
+    this.pending.push(frame);
+    this.pendingLen += frame.length;
+    if (this.pendingLen < this.ctx.sampleRate / 10) return;
+    const all = new Float32Array(this.pendingLen);
+    let o = 0;
+    for (const f of this.pending) {
+      all.set(f, o);
+      o += f.length;
+    }
+    this.pending = [];
+    this.pendingLen = 0;
+    const ratio = this.ctx.sampleRate / 16_000;
+    const n = Math.floor(all.length / ratio);
+    const pcm = new DataView(new ArrayBuffer(n * 2));
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(-1, Math.min(1, all[Math.floor(i * ratio)]));
+      pcm.setInt16(i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(pcm.buffer);
+  }
+
+  private play(bytes: Uint8Array) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const n = Math.floor(bytes.byteLength / 2);
+    if (!n) return;
+    const ab = this.ctx.createBuffer(1, n, 24_000);
+    const ch = ab.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 0x8000;
+    const s = this.ctx.createBufferSource();
+    s.buffer = ab;
+    s.connect(this.out);
+    const at = Math.max(this.ctx.currentTime + 0.02, this.playhead);
+    s.start(at);
+    this.playhead = at + ab.duration;
+    this.playing.add(s);
+    s.onended = () => this.playing.delete(s);
+  }
+
+  private stopPlayback() {
+    for (const s of this.playing) {
+      try {
+        s.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.playing.clear();
+    this.playhead = 0;
+  }
+
+  outputLevel() {
+    return rms(this.analyser, this.buf);
+  }
+
+  async close() {
+    this.closing = true;
+    let usage: Record<string, unknown> | null = this.usage;
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      usage = await new Promise((resolve) => {
+        this.usageArrived = resolve;
+        this.send({ type: "close" });
+        setTimeout(() => resolve(this.usage), 2_000);
+      });
+    }
+    this.stopPlayback();
+    this.node?.port.close();
+    this.src?.disconnect();
+    this.node?.disconnect();
+    this.ws?.close();
+    this.out.disconnect();
+    return usage;
   }
 }
 

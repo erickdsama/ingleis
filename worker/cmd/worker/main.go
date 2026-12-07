@@ -77,6 +77,16 @@ func main() {
 			}
 			return nil, llm.ErrNoKey
 		}
+	} else if env("LLM_PROVIDER", "anthropic") == "local" {
+		// Free mode: every learner's evaluation runs on the local model; no keys involved.
+		local := llm.NewOpenAICompat(
+			env("LOCAL_LLM_URL", "http://ollama:11434/v1"),
+			env("LOCAL_LLM_MODEL", "qwen3.5:9b"),
+			env("LOCAL_LLM_API_KEY", "local"),
+			env("LOCAL_EVAL_REASONING", ""),
+		)
+		model, cheapModel = "local/"+local.Model, "local/"+local.Model
+		clients = func(context.Context, string) (llm.Client, error) { return local, nil }
 	} else {
 		model = "fake"
 	}

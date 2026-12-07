@@ -4,17 +4,21 @@ import { api, type NewsItem, type PracticeSession, type StudyPlan, type Today, t
 import { WeekCard } from "../components/plan";
 import { MicGate } from "../components/MicGate";
 import { BottomNav, Icon, Mascot, Round, Tag, C } from "../components/ui";
+import { t } from "../lib/i18n";
 import { useMicPermission } from "../lib/micPermission";
 
-const MODE_LABEL: Record<string, string> = {
-  diagnostic: "Para empezar",
-  situation: "Situación de trabajo",
-  structures: "Tu punto débil",
-  story: "Historia 4/3/2",
-  free: "Plática libre",
-  news: "Noticias",
-  check: "Cierre de semana",
-};
+const modeLabel = (mode: string): string | undefined =>
+  ({
+    diagnostic: t("Para empezar", "To start"),
+    situation: t("Situación de trabajo", "Work situation"),
+    structures: t("Tu punto débil", "Your weak spot"),
+    story: t("Historia 4/3/2", "4/3/2 story"),
+    free: t("Plática libre", "Free talk"),
+    news: t("Noticias", "News"),
+    check: t("Cierre de semana", "Week wrap-up"),
+  })[mode];
+
+const NOTICE_KEY = "ingleis.englishNotice";
 
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -45,13 +49,17 @@ export default function Home({ profile }: { profile: UserProfile }) {
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
   const [plan, setPlan] = useState<StudyPlan | null>(null);
   const [busy, setBusy] = useState(false);
+  // Shown once, the first time the level switched the interface to English.
+  const [notice, setNotice] = useState(
+    profile.ui_language === "en" && profile.ui_language_mode === "auto" && !localStorage.getItem(NOTICE_KEY),
+  );
   const nav = useNavigate();
 
   useEffect(() => {
     // The plan reads the week /v1/today may open, so it goes second.
     api<Today>("/v1/today")
-      .then((t) => {
-        setToday(t);
+      .then((td) => {
+        setToday(td);
         return api<StudyPlan>("/v1/plan").then(setPlan);
       })
       .catch(() => undefined);
@@ -81,18 +89,39 @@ export default function Home({ profile }: { profile: UserProfile }) {
   return (
     <main className="screen">
       <div className="row">
-        <Link to="/perfil" aria-label="Tu perfil" style={{ width: 44, height: 44, borderRadius: 22, background: C.mustard, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Link to="/perfil" aria-label={t("Tu perfil", "Your profile")} style={{ width: 44, height: 44, borderRadius: 22, background: C.mustard, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Mascot color={C.mustard} size={38} />
         </Link>
-        <span className="grow" style={{ fontSize: 16 }}>¡Hola!</span>
-        {profile.level_declared && <Tag dot={C.aqua}>Nivel {profile.level_declared}</Tag>}
+        <span className="grow" style={{ fontSize: 16 }}>{t("¡Hola!", "Hi!")}</span>
+        {(profile.measured_level ?? profile.level_declared) && <Tag dot={C.aqua}>{t("Nivel", "Level")} {profile.measured_level ?? profile.level_declared}</Tag>}
       </div>
+
+      {notice && (
+        <div className="card aqua" style={{ gap: 8 }}>
+          <span className="mono">Level {profile.measured_level ?? profile.english_from}</span>
+          <span className="h-sm" style={{ fontSize: 22 }}>The app is in English now</span>
+          <span style={{ fontSize: 14 }}>Your level went up, so menus and tips switch to English too. More reading, more practice.</span>
+          <span className="row between" style={{ marginTop: 4 }}>
+            <Link to="/perfil" className="mono" style={{ color: C.bg, textDecoration: "underline" }}>Prefer Spanish?</Link>
+            <button
+              className="mono"
+              style={{ background: C.bg, color: C.aqua, border: 0, borderRadius: 16, padding: "8px 14px" }}
+              onClick={() => {
+                localStorage.setItem(NOTICE_KEY, "1");
+                setNotice(false);
+              }}
+            >
+              Got it
+            </button>
+          </span>
+        </div>
+      )}
 
       {paused ? (
         <Link to={`/sesion/${paused.id}`} className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span className="mono" style={{ color: C.coral }}>En pausa · {Math.round(paused.active_ms / 60000)} de {paused.planned_minutes} min</span>
-            <span className="h-sm">{String(paused.plan.title ?? "Tu sesión")}</span>
+            <span className="mono" style={{ color: C.coral }}>{t("En pausa", "Paused")} · {Math.round(paused.active_ms / 60000)} {t("de", "of")} {paused.planned_minutes} min</span>
+            <span className="h-sm">{String(paused.plan.title ?? t("Tu sesión", "Your session"))}</span>
           </span>
           <Round icon="play" />
         </Link>
@@ -100,7 +129,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
 
       <button className="card coral big" onClick={() => void go()} disabled={!today || busy} style={{ minHeight: 280, padding: "18px 18px 16px 20px" }}>
         <span className="row between" style={{ alignItems: "flex-start", width: "100%" }}>
-          <span className="mono">{today ? `${MODE_LABEL[today.mode] ?? "Sesión de hoy"} · ${today.minutes} min` : "Sesión de hoy"}</span>
+          <span className="mono">{today ? `${modeLabel(today.mode) ?? t("Sesión de hoy", "Today's session")} · ${today.minutes} min` : t("Sesión de hoy", "Today's session")}</span>
           <Round icon="arrow" size={40} />
         </span>
         <span className="h-xl clamp3" style={{ fontSize: (today?.title.length ?? 0) > 28 ? 32 : 42, maxWidth: 235, position: "relative", zIndex: 1 }}>{today?.title ?? " "}</span>
@@ -109,7 +138,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
           <Mascot color={C.aqua} size={120} rotate={-8} mood="wow" />
         </span>
         <span className="cta dark" style={{ marginTop: "auto", height: 56, background: C.bg, fontSize: 21, padding: "0 6px 0 20px", position: "relative" }}>
-          <span>{busy ? "Preparando…" : `Empezar · ${today?.minutes ?? 15} min`}</span>
+          <span>{busy ? t("Preparando…", "Getting ready…") : `${t("Empezar", "Start")} · ${today?.minutes ?? 15} min`}</span>
           <span className="cta-icon" style={{ width: 44, height: 44, background: C.coral, color: C.bg }}>
             <Icon name="mic" size={22} />
           </span>
@@ -125,9 +154,9 @@ export default function Home({ profile }: { profile: UserProfile }) {
             <Round icon="arrow" size={34} tone="dark" />
           </span>
           <span className="h-sm" style={{ fontSize: 20, lineHeight: 1 }}>
-            Por
+            {t("Por", "To")}
             <br />
-            repasar
+            {t("repasar", "review")}
           </span>
         </Link>
         <Link to="/historial" className="card aqua tile">
@@ -137,9 +166,9 @@ export default function Home({ profile }: { profile: UserProfile }) {
             ))}
           </span>
           <span className="h-sm" style={{ fontSize: 20, lineHeight: 1 }}>
-            <span style={{ fontSize: 40 }}>{st.n}</span> {st.n === 1 ? "día" : "días"}
+            <span style={{ fontSize: 40 }}>{st.n}</span> {st.n === 1 ? t("día", "day") : t("días", "days")}
             <br />
-            seguidos
+            {t("seguidos", "in a row")}
           </span>
         </Link>
       </div>
@@ -147,7 +176,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
       {headline && (
         <Link to={`/practicar?modo=news&noticia=${headline.id}`} className="card periwinkle" style={{ flexDirection: "row", alignItems: "center" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span className="mono">Noticias del día · {headline.domain}</span>
+            <span className="mono">{t("Noticias del día", "News of the day")} · {headline.domain}</span>
             <span className="h-sm clamp2" style={{ fontSize: 22 }}>{headline.title}</span>
           </span>
           <Round icon="arrow" tone="white" size={40} />
@@ -156,18 +185,18 @@ export default function Home({ profile }: { profile: UserProfile }) {
 
       <Link to="/practicar" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono muted">Por tu cuenta · 15 a 45 min</span>
-          <span className="h-sm">Elegir otra práctica</span>
+          <span className="mono muted">{t("Por tu cuenta · 15 a 45 min", "On your own · 15 to 45 min")}</span>
+          <span className="h-sm">{t("Elegir otra práctica", "Pick another practice")}</span>
         </span>
-        <Tag dot={C.coral}>5 modos</Tag>
+        <Tag dot={C.coral}>{t("5 modos", "5 modes")}</Tag>
       </Link>
 
       <Link to="/tips" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono muted">Gramática rápida · 1 min</span>
-          <span className="h-sm">Reglas sin tablas</span>
+          <span className="mono muted">{t("Gramática rápida · 1 min", "Quick grammar · 1 min")}</span>
+          <span className="h-sm">{t("Reglas sin tablas", "Rules without tables")}</span>
         </span>
-        <Tag dot={C.mustard}>6 reglas</Tag>
+        <Tag dot={C.mustard}>{t("6 reglas", "6 rules")}</Tag>
       </Link>
 
       <span className="spacer" />

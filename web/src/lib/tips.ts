@@ -2,8 +2,10 @@
  * works offline and costs nothing. Each tip names the skills (api/app/skills.py keys) it explains,
  * so the review card and the skill screen can link to it and the tip can show your own slip. */
 
+import { getLang } from "./i18n";
+
 export type Example = { ok: boolean; text: string };
-/** One drill card: a situation in Spanish, the words your answer must use, and a model answer. */
+/** One drill card: a situation in the interface language, the words your answer must use, and a model answer. */
 export type DrillCard = { situation: string; targets: string[]; answer: string };
 export type Tip = {
   id: string;
@@ -26,7 +28,7 @@ export type Tip = {
 };
 
 // **word** marks the bold part of an example or trap.
-export const TIPS: Tip[] = [
+const TIPS_ES: Tip[] = [
   {
     id: "for-since",
     title: "For vs since",
@@ -183,9 +185,108 @@ export const TIPS: Tip[] = [
   },
 ];
 
-export const TIP_BY_ID = Object.fromEntries(TIPS.map((t) => [t.id, t]));
+/** English copy for the English interface: same examples and answers, the Spanish parts in English. */
+type TipText = Pick<Tip, "sub" | "trap"> & { title?: string; pair: [string, string]; rules?: string[]; situations: string[] };
+const EN: Record<string, TipText> = {
+  "for-since": {
+    sub: "How long, or since when",
+    pair: ["how long", "since when"],
+    trap: 'Spanish says "trabajo aquí desde…" (present). In English, for and since take **have + worked**.',
+    situations: [
+      "A client asks how long you've used Go. You started in 2022.",
+      "Your boss asks how long the server has been down. Two hours.",
+      "Someone new asks since when you've been on the team. Since March.",
+      "At standup: you've been blocked by the other team for three days.",
+    ],
+  },
+  "pasado-perfect": {
+    sub: "Past simple or present perfect?",
+    pair: ["finished moment: yesterday, in 2020, last week", "no date, or still true today: ever, already, yet"],
+    trap: "If you say when it happened (yesterday, last year, at 5), it's **past simple**. Always.",
+    situations: [
+      "Say what you did at work yesterday.",
+      "Say how many tickets you've closed this week. Five so far.",
+      "They ask if you've finished the report. Yes, you have.",
+      "Say when you started your current job: in 2021.",
+    ],
+  },
+  articulos: {
+    sub: "Articles in 3 rules",
+    pair: ["any one, the first time", "one we both know"],
+    rules: ["Jobs take a/an: I'm **an** engineer.", "Things in general take nothing: **Life** is hard. I like **coffee**."],
+    trap: 'Spanish says "soy ingeniero" and "la vida". English is the other way round: **an engineer** and **life**.',
+    situations: [
+      "Introduce yourself: say what you do.",
+      "Say that today's meeting (the one they know) was long.",
+      "Say that coffee (in general) helps you focus.",
+      "Say that you found a bug in the code.",
+    ],
+  },
+  "in-on-at": {
+    title: "In, on, at (time)",
+    sub: "In July, on Monday, at 5",
+    pair: ["months, years, parts of the day", "days and dates"],
+    rules: ["**at** for the exact time: at 5, at noon, at night.", "From biggest to smallest: in → on → at."],
+    trap: 'In Spanish it\'s all "en". In English a day takes **on**: on Monday, on May 3rd.',
+    situations: [
+      "Say when the demo is: Monday at 10.",
+      "Say when you launched the product: in July.",
+      "Say that you work better in the morning.",
+      "Say that the call is at noon on Friday.",
+    ],
+  },
+  "make-do": {
+    sub: "Make a decision, do a task",
+    pair: ["create or produce something", "carry out a task or activity"],
+    rules: ["make: a decision, a mistake, a plan, a call, money.", "do: your job, a task, research, a favor, homework."],
+    trap: 'Spanish uses "hacer" for both. A mistake is **made**: I made a mistake.',
+    situations: [
+      "Say that you made a mistake in the deploy.",
+      "Say that you'll do the code review after lunch.",
+      "Say that you need to make a decision today.",
+      "Ask a teammate for a favor.",
+    ],
+  },
+  "will-going-to": {
+    sub: "Deciding now, or it was already the plan",
+    pair: ["you decide now, or you promise", "it was already your plan"],
+    trap: 'Don\'t translate "voy a" as **I go to**. It\'s **I\'m going to**, or just **I\'ll**.',
+    situations: [
+      "You already have the plan: migrate the database next sprint.",
+      "Someone reports a bug right now. Offer to check it now.",
+      "Promise to send the report before Friday.",
+      "Say what you're presenting at tomorrow's demo (it was already planned).",
+    ],
+  },
+};
+
+const TIPS_EN: Tip[] = TIPS_ES.map((tip) => {
+  const en = EN[tip.id];
+  if (!en) return tip;
+  return {
+    ...tip,
+    title: en.title ?? tip.title,
+    sub: en.sub,
+    trap: en.trap,
+    pair: [
+      { ...tip.pair[0], s: en.pair[0] },
+      { ...tip.pair[1], s: en.pair[1] },
+    ],
+    rules: en.rules ?? tip.rules,
+    cards: tip.cards.map((c, i) => ({ ...c, situation: en.situations[i] ?? c.situation })),
+  };
+});
+
+/** All tips in the interface language. */
+export function tips(): Tip[] {
+  return getLang() === "en" ? TIPS_EN : TIPS_ES;
+}
+
+export function tipById(id: string): Tip | undefined {
+  return tips().find((tip) => tip.id === id);
+}
 
 /** The first tip that explains a skill, if any. */
 export function tipFor(skill: string | null | undefined): Tip | undefined {
-  return skill ? TIPS.find((t) => t.skills.includes(skill)) : undefined;
+  return skill ? tips().find((tip) => tip.skills.includes(skill)) : undefined;
 }

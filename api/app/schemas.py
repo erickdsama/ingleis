@@ -40,6 +40,10 @@ class ProfileOut(BaseModel):
     level_declared: str | None
     interests: list[str]
     ui_language: str
+    ui_language_mode: str = "auto"
+    # Last level the evaluator measured (CEFR-J, e.g. "B1.2"); None before the first evaluation.
+    measured_level: str | None = None
+    english_from: str = "B2.1"
     daily_minutes: int
     sessions_per_week: int = 4
     onboarded: bool = False
@@ -55,7 +59,7 @@ class ProfileIn(BaseModel):
     comfort: str | None = None
     level_declared: str | None = None
     interests: list[str] | None = Field(None, max_length=12)
-    ui_language: str | None = None
+    ui_language_mode: str | None = None
     daily_minutes: int | None = Field(None, ge=5, le=90)
     sessions_per_week: int | None = Field(None, ge=3, le=6)
     # Marks onboarding as done (sent by the last onboarding step).
@@ -92,11 +96,11 @@ class ProfileIn(BaseModel):
             raise ValueError(f"unknown interests: {unknown}")
         return list(dict.fromkeys(v))  # keep order, drop repeats
 
-    @field_validator("ui_language")
+    @field_validator("ui_language_mode")
     @classmethod
     def _lang(cls, v: str | None) -> str | None:
-        if v is not None and v not in {"es", "en"}:
-            raise ValueError("ui_language must be es or en")
+        if v is not None and v not in {"auto", "es", "en"}:
+            raise ValueError("ui_language_mode must be auto, es or en")
         return v
 
 

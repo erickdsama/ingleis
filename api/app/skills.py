@@ -11,6 +11,8 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from .i18n import current
+
 # kind: grammar | vocabulary | discourse | fluency. "structure" links a skill to a drill in
 # scenarios.STRUCTURES so the planner can turn a weak skill into a practice session.
 SKILLS: list[dict[str, Any]] = [
@@ -44,6 +46,14 @@ SKILLS: list[dict[str, Any]] = [
 
 KEYS = {s["key"] for s in SKILLS}
 BY_KEY = {s["key"]: s for s in SKILLS}
+
+
+def skill_name(key: str | None, default: str | None = None) -> str | None:
+    """The skill's name in the interface language (see i18n)."""
+    sk = BY_KEY.get(key or "")
+    if not sk:
+        return default
+    return sk["name_en"] if current() == "en" else sk["name_es"]
 
 
 def seed(db: Session) -> None:

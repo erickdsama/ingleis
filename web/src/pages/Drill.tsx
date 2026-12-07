@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, type PracticeSession } from "../api/client";
 import { BottomNav, C, Cta, Icon, Mascot, Tag, TopTitle } from "../components/ui";
 import { Clip } from "../lib/clip";
-import { TIP_BY_ID } from "../lib/tips";
+import { t } from "../lib/i18n";
+import { tipById } from "../lib/tips";
 import "../skills.css";
 
 type Check = { heard: string; ok: boolean; targets: { w: string; hit: boolean }[] };
@@ -12,7 +13,7 @@ type Mic = "idle" | "recording" | "checking" | "error";
 /** Quick drill after a grammar tip: short situations you answer out loud, checked for the target words. */
 export default function Drill() {
   const { id = "" } = useParams();
-  const tip = TIP_BY_ID[id];
+  const tip = tipById(id);
   const nav = useNavigate();
   const [i, setI] = useState(0);
   const [mic, setMic] = useState<Mic>("idle");
@@ -34,7 +35,7 @@ export default function Drill() {
     setMic("checking");
     try {
       const blob = await c.stop();
-      const q = card.targets.map((t) => `targets=${encodeURIComponent(t)}`).join("&");
+      const q = card.targets.map((w) => `targets=${encodeURIComponent(w)}`).join("&");
       const r = await api<Check>(`/v1/drill/check?${q}`, { method: "POST", body: blob, headers: { "Content-Type": blob.type || "audio/webm" } });
       setRes(r);
       setMic("idle");
@@ -83,15 +84,15 @@ export default function Drill() {
         <TopTitle title={tip.title} />
         <div className="card mustard" style={{ borderRadius: 30, padding: 22, gap: 10, flexDirection: "row", alignItems: "flex-end" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="mono">Drill terminado</span>
+            <span className="mono">{t("Drill terminado", "Drill done")}</span>
             <span className="big-num">{score} / {cards.length}</span>
-            <span style={{ fontSize: 15 }}>{score === cards.length ? "Todas con las palabras clave. ¡Bien!" : "Las que faltaron vuelven a salir cuando platiques."}</span>
+            <span style={{ fontSize: 15 }}>{score === cards.length ? t("Todas con las palabras clave. ¡Bien!", "All of them with the key words. Nice!") : t("Las que faltaron vuelven a salir cuando platiques.", "The ones you missed come back when you talk.")}</span>
           </span>
           <Mascot color={C.aqua} size={76} mood={score === cards.length ? "wow" : "smile"} />
         </div>
         <span className="spacer" />
-        <Cta tone="coral" icon="mic" disabled={busy} onClick={() => void talk()}>Úsalo en una plática · 15 min</Cta>
-        <Cta tone="dark" icon={null} onClick={() => { setI(0); setScore(0); setLast(null); }}>Otra vuelta</Cta>
+        <Cta tone="coral" icon="mic" disabled={busy} onClick={() => void talk()}>{t("Úsalo en una plática · 15 min", "Use it in a talk · 15 min")}</Cta>
+        <Cta tone="dark" icon={null} onClick={() => { setI(0); setScore(0); setLast(null); }}>{t("Otra vuelta", "One more round")}</Cta>
         <BottomNav />
       </main>
     );
@@ -106,8 +107,8 @@ export default function Drill() {
       </div>
       <div className="card mustard drill-pattern" style={{ borderRadius: 26, padding: 14, gap: 8 }}>
         <span className="row between">
-          <span className="mono">El patrón</span>
-          <Link to={`/tips/${tip.id}`} className="pill-link" style={{ height: 28, fontSize: 11 }}>Regla completa</Link>
+          <span className="mono">{t("El patrón", "The pattern")}</span>
+          <Link to={`/tips/${tip.id}`} className="pill-link" style={{ height: 28, fontSize: 11 }}>{t("Regla completa", "Full rule")}</Link>
         </span>
         <div className="pair">
           {tip.pair.map((p) => (
@@ -116,24 +117,24 @@ export default function Drill() {
         </div>
       </div>
       <div className="card coral" style={{ borderRadius: 30, padding: 18, gap: 10, flex: "1 1 auto", minHeight: 200 }}>
-        <span className="mono">Situación</span>
+        <span className="mono">{t("Situación", "Situation")}</span>
         <p style={{ fontSize: 18, lineHeight: 1.35 }}>{card.situation}</p>
-        <span className="mono" style={{ marginTop: 4 }}>Dilo con</span>
+        <span className="mono" style={{ marginTop: 4 }}>{t("Dilo con", "Say it with")}</span>
         <span className="chips" style={{ gap: 8, display: "flex", flexWrap: "wrap" }}>
-          {card.targets.map((t) => {
-            const hit = res?.targets.find((x) => x.w === t)?.hit;
+          {card.targets.map((w) => {
+            const hit = res?.targets.find((x) => x.w === w)?.hit;
             return (
-              <Tag key={t} light dot={hit === undefined ? C.bg : hit ? "#1f8a5b" : "#c4473a"}>{t}</Tag>
+              <Tag key={w} light dot={hit === undefined ? C.bg : hit ? "#1f8a5b" : "#c4473a"}>{w}</Tag>
             );
           })}
         </span>
         {res && (
           <span style={{ display: "flex", flexDirection: "column", gap: 6, background: "rgba(28,28,28,0.1)", borderRadius: 18, padding: "10px 12px" }}>
-            <span style={{ fontSize: 14 }}><b>{res.ok ? "¡Eso!" : "Casi."}</b> Te escuché: “{res.heard || "…"}”</span>
-            <span style={{ fontSize: 14 }}>Así suena natural: <b>{card.answer}</b></span>
+            <span style={{ fontSize: 14 }}><b>{res.ok ? t("¡Eso!", "That's it!") : t("Casi.", "Almost.")}</b> {t("Te escuché", "I heard")}: “{res.heard || "…"}”</span>
+            <span style={{ fontSize: 14 }}>{t("Así suena natural", "This sounds natural")}: <b>{card.answer}</b></span>
           </span>
         )}
-        {mic === "error" && <span style={{ fontSize: 14 }}>No pude escucharte. Revisa el micrófono e intenta otra vez.</span>}
+        {mic === "error" && <span style={{ fontSize: 14 }}>{t("No pude escucharte. Revisa el micrófono e intenta otra vez.", "I couldn't hear you. Check the microphone and try again.")}</span>}
         <span className="spacer" />
         <span style={{ alignSelf: "flex-end" }}>
           <Mascot color={C.aqua} size={58} rotate={-6} mood={res ? (res.ok ? "wow" : "calm") : "oh"} />
@@ -141,19 +142,19 @@ export default function Drill() {
       </div>
       {last && !res && (
         <div className="card surface drill-last" style={{ padding: "12px 16px", gap: 4 }}>
-          <span className="mono" style={{ color: C.mustard }}>La anterior · dijiste</span>
+          <span className="mono" style={{ color: C.mustard }}>{t("La anterior · dijiste", "Last one · you said")}</span>
           <span style={{ fontSize: 15 }}>“{last}”</span>
         </div>
       )}
       {res ? (
         <div className="cta-row">
-          <Cta tone="dark" icon={null} onClick={() => void toggle()}>Otra vez</Cta>
-          <Cta icon="arrow" onClick={next}>{i + 1 === cards.length ? "Terminar" : "Siguiente"}</Cta>
+          <Cta tone="dark" icon={null} onClick={() => void toggle()}>{t("Otra vez", "Again")}</Cta>
+          <Cta icon="arrow" onClick={next}>{i + 1 === cards.length ? t("Terminar", "Finish") : t("Siguiente", "Next")}</Cta>
         </div>
       ) : (
         <button className={`say-mic${mic === "recording" ? " on" : ""}`} style={{ height: 60, alignSelf: "stretch", background: C.white, color: C.bg, fontSize: 16 }} disabled={mic === "checking"} onClick={() => void toggle()}>
           <span className="say-mic-icon"><Icon name="mic" size={20} stroke={2.2} /></span>
-          <span>{mic === "recording" ? "Escuchando… toca al acabar" : mic === "checking" ? "Revisando…" : "Toca y responde en voz alta"}</span>
+          <span>{mic === "recording" ? t("Escuchando… toca al acabar", "Listening… tap when done") : mic === "checking" ? t("Revisando…", "Checking…") : t("Toca y responde en voz alta", "Tap and answer out loud")}</span>
         </button>
       )}
       <BottomNav />

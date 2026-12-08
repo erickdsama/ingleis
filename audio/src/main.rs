@@ -417,9 +417,6 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/clip", post(clip))
         .route("/v1/meeting", post(meeting))
         .route("/v1/metrics", post(delivery_metrics))
-}
-
-#[derive(Deserialize)]
         .route("/v1/pronounce", post(pronounce))
         .with_state(state);
     let addr: SocketAddr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8090".into()).parse()?;

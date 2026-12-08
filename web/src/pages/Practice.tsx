@@ -25,6 +25,8 @@ const deck = (): Mode[] => [
     what: t("Un momento real de tu trabajo: un standup, explicar un bug, pedir más tiempo.", "A real moment from your work: a standup, explaining a bug, asking for more time."), mascot: { color: C.coral, mood: "smile" } },
   { mode: "story", title: t("Cuenta una historia", "Tell a story"), tag: "4/3/2", bg: C.aqua, ink: C.bg,
     what: t("Cuentas lo mismo tres veces, cada vez con menos tiempo. Ganas fluidez rápido.", "You tell the same story three times, with less time each round. Fluency comes fast."), mascot: { color: C.periwinkle, mood: "wow" } },
+  { mode: "shadowing", title: "Shadowing", tag: t("Pronunciación", "Pronunciation"), bg: C.surface, ink: C.white,
+    what: t("Oyes una frase natural y la repites igual. Ves qué palabras no se entendieron, tu ritmo y tu entonación.", "Hear a natural phrase and say it the same way. See which words didn't come through, your rhythm and your intonation."), mascot: { color: C.aqua, mood: "oh" } },
   { mode: "free", title: t("Plática libre", "Free talk"), tag: t("3 ideas", "3 ideas"), bg: C.white, ink: C.bg,
     what: t("Platica de lo que quieras. Te damos 3 ideas por si no sabes por dónde empezar.", "Talk about anything. You get 3 ideas in case you don't know where to start."), mascot: { color: C.mustard, mood: "smile" } },
   { mode: "structures", title: t("Estructuras", "Structures"), tag: t("Para ti", "For you"), bg: C.mustard, ink: C.bg,
@@ -165,6 +167,8 @@ export default function Practice() {
                           <Cta tone="white" icon="arrow" to="/practicar/situaciones">{t("Elegir situación", "Pick a situation")}</Cta>
                         ) : d.mode === "meeting" ? (
                           <Cta tone="white" icon="plus" to="/practicar/junta">{t("Subir grabación", "Upload recording")}</Cta>
+                        ) : d.mode === "shadowing" ? (
+                          <Cta tone="white" icon="arrow" to="/practicar/shadowing">{t("Empezar · 5 frases", "Start · 5 phrases")}</Cta>
                         ) : (
                           <Cta tone={d.bg === C.bg ? "white" : "dark"} icon="mic" disabled={busy} onClick={() => void go(d.mode)}>
                             {busy ? t("Preparando…", "Getting ready…") : `${t("Empezar", "Start")} · ${minutes} min`}

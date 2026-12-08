@@ -377,3 +377,21 @@ class Meeting(Base):
     error: Mapped[str | None] = mapped_column(Text)
     audio_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()
+
+
+class ShadowAttempt(Base):
+    """One try at a shadowing phrase: hear the model voice, say it the same way. Keeps the scores
+    and which words didn't come through (never the recording)."""
+
+    __tablename__ = "shadow_attempts"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    # Bank phrase ("b-…") or a review card ("r-<review item id>").
+    phrase_id: Mapped[str] = mapped_column(String(60), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    overall: Mapped[int] = mapped_column(Integer)
+    # {"words", "rhythm", "intonation", "overall"} 0-100 (rhythm/intonation null without a model voice)
+    scores: Mapped[dict] = mapped_column(JSONB, default=dict)
+    weak: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    heard: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created_at()

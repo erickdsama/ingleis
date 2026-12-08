@@ -66,3 +66,15 @@ Check the separation by hand with four espeak voices: `sh scripts/meeting-voices
 
 `POST /v1/metrics` `{"language": "en", "words": [...]}` returns the delivery metrics for words
 already transcribed (the learner's lines of a meeting).
+
+`POST /v1/pronounce` (shadowing and pronunciation)
+
+```json
+{"file": "<user>/shadow/<id>.webm", "language": "en"}
+```
+
+One short recording (first 20 s). Returns `words` (text, start/end ms, Whisper confidence
+`prob`), transcribed **without any prompt** so a word that didn't sound right comes out as what
+it sounded like instead of being "guessed" from context, plus `pitch_hz` (F0 every `hop_ms` = 10
+ms, 0 when unvoiced; YIN, see `src/pitch.rs`). The API compares this with the model voice's own
+analysis (`api/app/pronounce.py`).

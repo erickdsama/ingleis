@@ -11,6 +11,7 @@ import Plan from "./pages/Plan";
 import Tips from "./pages/Tips";
 import Drill from "./pages/Drill";
 import Situations from "./pages/Situations";
+import Shadowing from "./pages/Shadowing";
 import Keys from "./pages/Keys";
 import Spending from "./pages/Spending";
 import TipPage from "./pages/TipPage";
@@ -70,6 +71,7 @@ function App() {
       <Route path="/tips/:id" element={<TipPage />} />
       <Route path="/tips/:id/drill" element={<Drill />} />
       <Route path="/practicar/situaciones" element={<Situations />} />
+      <Route path="/practicar/shadowing" element={<Shadowing />} />
       <Route path="/perfil/llaves" element={<Keys />} />
       <Route path="/practicar/junta" element={<MeetingUpload />} />
       <Route path="/junta/:id" element={<Meeting />} />

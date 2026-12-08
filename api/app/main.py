@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import SessionLocal
 from .i18n import LanguageMiddleware
-from .routers import auth, lab, meetings, news, plan, profile, progress, sessions
+from .routers import auth, lab, meetings, news, plan, profile, progress, sessions, shadowing
 from .skills import seed
 
 
@@ -27,7 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (auth.router, profile.router, sessions.router, progress.router, plan.router, news.router, meetings.router, lab.router):
+for r in (auth.router, profile.router, sessions.router, progress.router, plan.router, news.router, meetings.router, shadowing.router, lab.router):
     app.include_router(r, prefix="/v1")
 
 

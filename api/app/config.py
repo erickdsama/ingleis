@@ -57,6 +57,16 @@ class Settings(BaseSettings):
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_live_voice: str = "Aoede"
 
+    # Model voice for shadowing (text to speech): auto | gemini | openai | browser. "auto" uses
+    # Gemini TTS if there's a Gemini key, then OpenAI, else the browser's own voice (robotic,
+    # development only). Generated audio is cached on disk, so each phrase is paid for once.
+    tts_provider: str = "auto"
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_tts_voice: str = "Kore"
+    # gpt-4o-mini-tts is retired by OpenAI on 2027-01-06; set a newer /v1/audio/speech model here.
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_tts_voice: str = "marin"
+
     # Required by the lab endpoints when set. Set it on any deployment reachable from the internet,
     # otherwise anyone who finds the URL can spend your voice credit.
     lab_access_code: str | None = None

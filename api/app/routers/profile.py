@@ -64,7 +64,7 @@ def situations(user: CurrentUser, db: DB):
     """Work situations to pick from, worded for the learner's role."""
     from ..scenarios import SITUATIONS
 
-    from .. import personal
+    from .. import personal, shared_situations
 
     role = _profile(db, user).role or "professional"
     db.commit()
@@ -76,6 +76,16 @@ def situations(user: CurrentUser, db: DB):
         "personal": [{"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes} for p in mine],
         "writing": not mine and (queued or personal.pending(db, user)),
         "items": [{"id": s["id"], "title": s["title"], "who": s["who_es"], "minutes": s["minutes"]} for s in SITUATIONS],
+        # Saved from the picker or imported from someone else's file (shared_situations.py).
+        "saved": [
+            {"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes, "kind": p.model}
+            for p in shared_situations.saved(db, user)
+        ],
+        # Shipped in the repo under api/community/situations/.
+        "community": [
+            {"id": f"community:{slug}", "title": t.title, "who": t.who_es, "minutes": t.minutes}
+            for slug, t in shared_situations.community().items()
+        ],
     }
 
 

@@ -1,0 +1,11 @@
+{
+  "ingleis": "ingleis.situation/1",
+  "title": "Give feedback to a colleague",
+  "who_es": "Un compañero · algo a la defensiva",
+  "minutes": 15,
+  "scenario": "You are a colleague who asked the {role} for feedback on your recent work. Accept praise easily but get a little defensive about criticism. Ask for specific examples and what you should do differently.",
+  "skills": [
+    "register",
+    "modals"
+  ]
+}

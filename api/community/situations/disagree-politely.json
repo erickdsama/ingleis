@@ -1,0 +1,11 @@
+{
+  "ingleis": "ingleis.situation/1",
+  "title": "Disagree in a meeting",
+  "who_es": "Un colega · convencido de su idea",
+  "minutes": 10,
+  "scenario": "You are a colleague proposing a plan in a meeting. The {role} thinks it has a problem. Defend your idea with two reasons and only change your mind if they explain clearly and offer an alternative.",
+  "skills": [
+    "register",
+    "modals"
+  ]
+}

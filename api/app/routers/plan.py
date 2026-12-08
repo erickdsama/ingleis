@@ -8,7 +8,9 @@ from sqlalchemy import select
 from .. import study_plan
 from ..deps import DB, CurrentUser
 from ..models import PracticeSession, Profile, StudyWeek
+from ..shadowing import ROUND
 from ..skills import skill_name
+from .shadowing import due_pronunciation, today_count
 
 router = APIRouter(tags=["plan"])
 
@@ -50,6 +52,8 @@ def get_plan(user: CurrentUser, db: DB) -> dict[str, Any]:
         "difficulty": {"value": d, "label": study_plan.difficulty_label(d)},
         "history": study_plan.weekly_numbers(db, user.id, list(reversed(all_weeks))),
         "cycle_weeks": [w.index for w in weeks],
+        # A 3-minute shadowing warm-up before the day's session (phrases use the week's focus).
+        "warmup": {"phrases": ROUND, "today": today_count(db, user.id), "due_words": due_pronunciation(db, user.id)},
     }
     db.commit()
     return out

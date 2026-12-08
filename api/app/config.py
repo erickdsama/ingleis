@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     audio_dir: str = "./data/audio"
     # The audio service (whisper.cpp), used live by "say it again" in review.
     audio_url: str = "http://localhost:8090"
+    # Uploaded meetings: largest file accepted, and how long the recording (with other people's
+    # voices) may wait for the learner to pick their voice before it is deleted anyway.
+    meeting_max_mb: int = 300
+    meeting_keep_hours: int = 24
     # river (Go worker picks jobs from Postgres) | memory (tests)
     queue_backend: str = "river"
 
@@ -52,6 +56,16 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_live_voice: str = "Aoede"
+
+    # Model voice for shadowing (text to speech): auto | gemini | openai | browser. "auto" uses
+    # Gemini TTS if there's a Gemini key, then OpenAI, else the browser's own voice (robotic,
+    # development only). Generated audio is cached on disk, so each phrase is paid for once.
+    tts_provider: str = "auto"
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_tts_voice: str = "Kore"
+    # gpt-4o-mini-tts is retired by OpenAI on 2027-01-06; set a newer /v1/audio/speech model here.
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_tts_voice: str = "marin"
 
     # Required by the lab endpoints when set. Set it on any deployment reachable from the internet,
     # otherwise anyone who finds the URL can spend your voice credit.

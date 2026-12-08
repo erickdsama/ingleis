@@ -1,0 +1,10 @@
+{
+  "ingleis": "ingleis.situation/1",
+  "title": "Present your results",
+  "who_es": "Tu equipo · preguntas difíciles",
+  "minutes": 15,
+  "scenario": "You are a colleague in a team meeting where the {role} presents what they achieved this month. Listen, then ask for numbers, what didn't work and what comes next. Interrupt once politely to ask for clarification.",
+  "skills": [
+    "structure"
+  ]
+}

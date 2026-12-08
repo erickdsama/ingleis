@@ -16,3 +16,10 @@ type PlanScenariosArgs struct {
 }
 
 func (PlanScenariosArgs) Kind() string { return "plan_scenarios" }
+
+// TranscribeMeetingArgs: an uploaded meeting to transcribe and split into voices.
+type TranscribeMeetingArgs struct {
+	SessionID string `json:"session_id"`
+}
+
+func (TranscribeMeetingArgs) Kind() string { return "transcribe_meeting" }

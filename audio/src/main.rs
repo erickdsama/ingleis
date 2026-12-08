@@ -5,6 +5,8 @@
 
 mod decode;
 mod metrics;
+mod speakers;
+mod pitch;
 mod transcribe;
 
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
@@ -118,6 +120,17 @@ async fn clip(State(st): State<AppState>, Json(req): Json<ClipRequest>) -> Resul
 }
 
 fn run_clip(st: &AppState, req: ClipRequest) -> Result<Vec<u8>, ApiError> {
+    if let [key] = req.files.as_slice() {
+        // One whole file (an uploaded meeting): decode just the piece, by path (MP4 needs seeking).
+        let path = safe_join(&st.storage_dir, key)
+            .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), key.clone()))?;
+        if !path.is_file() {
+            return Err(ApiError(StatusCode::NOT_FOUND, "missing_file".into(), key.clone()));
+        }
+        let samples = decode::file_to_pcm16k(&path, Some((req.offset_ms, req.duration_ms.min(MAX_CLIP_MS))))
+            .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
+        return Ok(wav(&samples));
+    }
     let mut media = Vec::new();
     for key in &req.files {
         let path = safe_join(&st.storage_dir, key)
@@ -162,6 +175,170 @@ fn wav(samples: &[f32]) -> Vec<u8> {
         out.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
     }
     out
+}
+
+#[derive(Deserialize)]
+pub struct MeetingRequest {
+    #[serde(default = "default_language")]
+    pub language: String,
+    /// Storage key of the uploaded recording (any format ffmpeg reads, video included).
+    pub file: String,
+    /// The learner's own practice recordings, to guess which voice is theirs. Optional.
+    #[serde(default)]
+    pub practice: Vec<SegmentIn>,
+    /// Tutor ranges inside the practice timeline (not the learner's voice).
+    #[serde(default)]
+    pub practice_exclude: Vec<Range>,
+}
+
+#[derive(Serialize)]
+pub struct MeetingResponse {
+    pub duration_ms: u64,
+    pub transcriber: String,
+    #[serde(flatten)]
+    pub diarization: speakers::Diarization,
+}
+
+/// Longest meeting accepted (decoded audio is held in memory: ~230 MB per hour).
+const MAX_MEETING_MS: u64 = 2 * 60 * 60 * 1000;
+/// Enough of the learner's practice voice for a stable print.
+const PRACTICE_MS: u64 = 5 * 60 * 1000;
+
+/// An uploaded meeting: transcript with word timings, split into lines and voices, plus a guess
+/// of which voice is the learner's. Slow (Whisper over the whole recording).
+async fn meeting(
+    State(st): State<AppState>,
+    Json(req): Json<MeetingRequest>,
+) -> Result<Json<MeetingResponse>, ApiError> {
+    if req.language != "es" && req.language != "en" {
+        return Err(ApiError(StatusCode::UNPROCESSABLE_ENTITY, "bad_language".into(), req.language));
+    }
+    let res = tokio::task::spawn_blocking(move || run_meeting(&st, req))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "panic".into(), e.to_string()))?;
+    res.map(Json)
+}
+
+fn read_key(st: &AppState, key: &str) -> Result<Vec<u8>, ApiError> {
+    let path = safe_join(&st.storage_dir, key).ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), key.to_string()))?;
+    std::fs::read(&path).map_err(|e| ApiError(StatusCode::NOT_FOUND, "missing_file".into(), format!("{key}: {e}")))
+}
+
+fn run_meeting(st: &AppState, req: MeetingRequest) -> Result<MeetingResponse, ApiError> {
+    let path = safe_join(&st.storage_dir, &req.file)
+        .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), req.file.clone()))?;
+    if !path.is_file() {
+        return Err(ApiError(StatusCode::NOT_FOUND, "missing_file".into(), req.file.clone()));
+    }
+    let samples = decode::file_to_pcm16k(&path, None)
+        .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
+    let duration_ms = samples.len() as u64 * 1000 / decode::SAMPLE_RATE as u64;
+    if duration_ms > MAX_MEETING_MS {
+        return Err(ApiError(StatusCode::UNPROCESSABLE_ENTITY, "too_long".into(), format!("{duration_ms} ms")));
+    }
+    let (words, segs) = st
+        .transcriber
+        .transcribe(&samples, &req.language)
+        .map_err(|e| ApiError(StatusCode::SERVICE_UNAVAILABLE, "transcribe_failed".into(), e.to_string()))?;
+    let starts: Vec<u64> = segs.iter().map(|s| s.start_ms).collect();
+    let lines = speakers::lines_from_words(&words, &starts);
+    let frames = speakers::frames(&samples);
+    drop(samples);
+
+    // The learner's practice voice, without the tutor's ranges, up to a few minutes.
+    let mut practice = Vec::new();
+    for seg in &req.practice {
+        if practice.len() as u64 * 10 >= PRACTICE_MS {
+            break;
+        }
+        let mut media = Vec::new();
+        for key in &seg.files {
+            // A missing practice file only weakens the guess; it never fails the meeting.
+            if let Ok(b) = read_key(st, key) {
+                media.extend_from_slice(&b);
+            }
+        }
+        let Ok(s) = decode::to_pcm16k(&media) else { continue };
+        for (i, mut f) in speakers::frames(&s).into_iter().enumerate() {
+            let t = seg.start_ms + i as u64 * 10;
+            if req.practice_exclude.iter().any(|r| t >= r.start_ms && t < r.end_ms) {
+                f.voiced = false;
+            }
+            practice.push(f);
+        }
+    }
+    let diarization = speakers::diarize(&frames, lines, &practice);
+    Ok(MeetingResponse { duration_ms, transcriber: st.transcriber.name().to_string(), diarization })
+}
+
+#[derive(Deserialize)]
+pub struct MetricsRequest {
+    #[serde(default = "default_language")]
+    pub language: String,
+    pub words: Vec<metrics::Word>,
+}
+
+/// Delivery metrics for words already transcribed (the learner's lines of a meeting).
+async fn delivery_metrics(Json(req): Json<MetricsRequest>) -> Json<metrics::Delivery> {
+    Json(metrics::delivery(&req.words, &req.language))
+}
+
+#[derive(Deserialize)]
+pub struct PronounceRequest {
+    /// Storage key of one short recording (a sentence, up to ~20 s).
+    pub file: String,
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+#[derive(Serialize)]
+pub struct PronounceResponse {
+    pub duration_ms: u64,
+    /// Transcribed without any prompt, so unclear words come out as what they sounded like.
+    pub words: Vec<metrics::Word>,
+    /// F0 in Hz every `hop_ms`, 0 where unvoiced.
+    pub pitch_hz: Vec<f32>,
+    pub hop_ms: u64,
+    pub transcriber: String,
+}
+
+const MAX_PRONOUNCE_MS: u64 = 20_000;
+
+/// One sentence for shadowing / pronunciation: words with confidence and timings, plus the pitch
+/// track. The API compares it with the model sentence (and the model audio's own analysis).
+async fn pronounce(
+    State(st): State<AppState>,
+    Json(req): Json<PronounceRequest>,
+) -> Result<Json<PronounceResponse>, ApiError> {
+    if req.language != "es" && req.language != "en" {
+        return Err(ApiError(StatusCode::UNPROCESSABLE_ENTITY, "bad_language".into(), req.language));
+    }
+    tokio::task::spawn_blocking(move || run_pronounce(&st, req))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "panic".into(), e.to_string()))?
+        .map(Json)
+}
+
+fn run_pronounce(st: &AppState, req: PronounceRequest) -> Result<PronounceResponse, ApiError> {
+    let path = safe_join(&st.storage_dir, &req.file)
+        .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, "bad_key".into(), req.file.clone()))?;
+    let media = std::fs::read(&path)
+        .map_err(|e| ApiError(StatusCode::NOT_FOUND, "missing_file".into(), format!("{}: {e}", req.file)))?;
+    let samples = decode::to_pcm16k(&media)
+        .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, "decode_failed".into(), e.to_string()))?;
+    let samples = slice_ms(&samples, 0, MAX_PRONOUNCE_MS);
+    let (words, _) = st
+        .transcriber
+        .transcribe_prompted(samples, &req.language, None)
+        .map_err(|e| ApiError(StatusCode::SERVICE_UNAVAILABLE, "transcribe_failed".into(), e.to_string()))?;
+    let pitch_hz = pitch::track(samples).into_iter().map(|v| (v * 10.0).round() / 10.0).collect();
+    Ok(PronounceResponse {
+        duration_ms: samples.len() as u64 * 1000 / decode::SAMPLE_RATE as u64,
+        words,
+        pitch_hz,
+        hop_ms: pitch::HOP_MS,
+        transcriber: st.transcriber.name().to_string(),
+    })
 }
 
 fn run_analysis(st: &AppState, req: AnalyzeRequest) -> Result<AnalyzeResponse, ApiError> {
@@ -238,6 +415,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/health", get(health))
         .route("/v1/analyze", post(analyze))
         .route("/v1/clip", post(clip))
+        .route("/v1/meeting", post(meeting))
+        .route("/v1/metrics", post(delivery_metrics))
+        .route("/v1/pronounce", post(pronounce))
         .with_state(state);
     let addr: SocketAddr = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8090".into()).parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;

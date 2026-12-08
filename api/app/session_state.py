@@ -5,6 +5,10 @@ created -> connecting -> live <-> paused
 connecting -> created (first connection failed) | paused (a reconnection failed)
 live | paused -> finished -> evaluating -> evaluated | failed
 failed -> evaluating               (retry; the audio is kept)
+
+Uploaded meetings (mode "meeting") skip the live part:
+transcribing -> choose_speaker -> evaluating -> ...   (the learner says which voice is theirs)
+transcribing -> failed -> transcribing                (retry)
 """
 
 from datetime import datetime, timezone
@@ -19,7 +23,9 @@ TRANSITIONS: dict[str, set[str]] = {
     "paused": {"connecting", "finished"},
     "finished": {"evaluating"},
     "evaluating": {"evaluated", "failed"},
-    "failed": {"evaluating"},
+    "failed": {"evaluating", "transcribing"},
+    "transcribing": {"choose_speaker", "failed"},
+    "choose_speaker": {"evaluating"},
     "evaluated": {"evaluating"},
 }
 

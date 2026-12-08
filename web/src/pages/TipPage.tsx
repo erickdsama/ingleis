@@ -2,7 +2,8 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { api, type SkillDetail } from "../api/client";
 import { BottomNav, C, Cta, Icon, Mascot, Tag } from "../components/ui";
-import { TIP_BY_ID } from "../lib/tips";
+import { t } from "../lib/i18n";
+import { tipById } from "../lib/tips";
 import { when } from "../lib/when";
 import "../skills.css";
 
@@ -15,7 +16,7 @@ function Timeline() {
   return (
     <svg viewBox="0 0 300 64" width="100%" height="64" aria-hidden="true" style={{ fontFamily: "var(--mono)" }}>
       <text x="14" y="14" fontSize="11" fill={C.bg}>2022 = since</text>
-      <text x="268" y="14" fontSize="11" fill={C.bg}>hoy</text>
+      <text x="262" y="14" fontSize="11" fill={C.bg}>{t("hoy", "now")}</text>
       <line x1="10" y1="30" x2="282" y2="30" stroke={C.bg} strokeWidth="2.5" />
       <path d="M282 24l10 6-10 6z" fill={C.bg} />
       <circle cx="60" cy="30" r="7" fill={C.bg} />
@@ -28,7 +29,7 @@ function Timeline() {
 /** One quick grammar rule: the contrast, examples (with your own slip when there is one), the trap. */
 export default function TipPage() {
   const { id = "" } = useParams();
-  const tip = TIP_BY_ID[id];
+  const tip = tipById(id);
   const [mine, setMine] = useState<{ said: string; date: string } | null>(null);
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export default function TipPage() {
   return (
     <main className="screen">
       <div className="kicker">
-        <span className="mono muted">Gramática rápida · 1 min</span>
+        <span className="mono muted">{t("Gramática rápida · 1 min", "Quick grammar · 1 min")}</span>
         <Tag dot={C.mustard}>{tip.cefr}</Tag>
       </div>
       <h1 className="h-lg" style={{ fontSize: 42 }}>{tip.title}</h1>
@@ -66,7 +67,7 @@ export default function TipPage() {
         ))}
       </div>
       <div className="card surface" style={{ gap: 10 }}>
-        <span className="mono muted">Ejemplos</span>
+        <span className="mono muted">{t("Ejemplos", "Examples")}</span>
         {examples.map((e, i) => (
           <span key={i} className="example">
             <span className={`mark ${e.ok ? "ok" : "no"}`}>
@@ -76,7 +77,7 @@ export default function TipPage() {
               {e.ok ? rich(e.text) : <s>{e.text.replace(/\*\*/g, "")}</s>}
               {"mine" in e && mine && (
                 <span className="mono muted" style={{ display: "block", fontSize: 10.5, marginTop: 3 }}>
-                  Lo dijiste {when(mine.date) === "hoy" || when(mine.date) === "ayer" ? when(mine.date) : `el ${when(mine.date)}`}
+                  {t("Lo dijiste", "You said it")} {mine.date >= new Date(Date.now() - 2 * 86_400_000).toISOString() ? when(mine.date) : t(`el ${when(mine.date)}`, `on ${when(mine.date)}`)}
                 </span>
               )}
             </span>
@@ -85,13 +86,13 @@ export default function TipPage() {
       </div>
       <div className="card coral" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono">La trampa</span>
+          <span className="mono">{t("La trampa", "The trap")}</span>
           <p style={{ fontSize: 15 }}>{rich(tip.trap)}</p>
         </span>
         <Mascot color={C.aqua} size={64} mood="oh" />
       </div>
       <Cta to={`/tips/${tip.id}/drill`} icon="mic">
-        Practicar · 3 min
+        {t("Practicar · 3 min", "Practice · 3 min")}
       </Cta>
       <BottomNav />
     </main>

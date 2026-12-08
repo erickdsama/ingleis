@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from .. import catalog, planner
+from .. import catalog, i18n, planner, study_plan
 from ..deps import DB, CurrentUser, api_error
 from ..models import Profile, User, utcnow
 from ..schemas import ProfileIn, ProfileOut, TodayOut
@@ -18,8 +18,21 @@ def _profile(db, user: User) -> Profile:
     return p
 
 
-def _out(p: Profile) -> ProfileOut:
-    return ProfileOut.model_validate(p, from_attributes=True).model_copy(update={"onboarded": p.onboarded_at is not None})
+def _sync_language(db, p: Profile) -> str | None:
+    """Applies the language mode and returns the measured level. Auto only ever moves es -> en."""
+    measured = study_plan.measured_level(db, p.user_id)
+    if p.ui_language_mode in ("es", "en"):
+        p.ui_language = p.ui_language_mode
+    elif p.ui_language != "en" and measured and study_plan.level_at_least(measured, i18n.ENGLISH_FROM):
+        p.ui_language = "en"
+    return measured
+
+
+def _out(db, p: Profile) -> ProfileOut:
+    measured = _sync_language(db, p)
+    return ProfileOut.model_validate(p, from_attributes=True).model_copy(
+        update={"onboarded": p.onboarded_at is not None, "measured_level": measured, "english_from": i18n.ENGLISH_FROM}
+    )
 
 
 @router.get("/onboarding/options")
@@ -30,8 +43,9 @@ def onboarding_options():
 @router.get("/profile", response_model=ProfileOut)
 def get_profile(user: CurrentUser, db: DB):
     p = _profile(db, user)
+    out = _out(db, p)
     db.commit()
-    return _out(p)
+    return out
 
 
 @router.patch("/profile", response_model=ProfileOut)
@@ -43,8 +57,11 @@ def update_profile(body: ProfileIn, user: CurrentUser, db: DB):
         p.goal_detail = None
     if body.finish_onboarding and p.onboarded_at is None:
         p.onboarded_at = utcnow()
+    if body.ui_language_mode == "auto":
+        p.ui_language = "es"  # back to auto: the measured level decides again
+    out = _out(db, p)
     db.commit()
-    return _out(p)
+    return out
 
 
 @router.get("/today", response_model=TodayOut)
@@ -75,7 +92,7 @@ def situations(user: CurrentUser, db: DB):
         # Written by Claude for this learner; empty until the first batch arrives.
         "personal": [{"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes} for p in mine],
         "writing": not mine and (queued or personal.pending(db, user)),
-        "items": [{"id": s["id"], "title": s["title"], "who": s["who_es"], "minutes": s["minutes"]} for s in SITUATIONS],
+        "items": [{"id": s["id"], "title": s["title"], "who": s["who_en"] if i18n.current() == "en" else s["who_es"], "minutes": s["minutes"]} for s in SITUATIONS],
         # Saved from the picker or imported from someone else's file (shared_situations.py).
         "saved": [
             {"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes, "kind": p.model}
@@ -90,9 +107,9 @@ def situations(user: CurrentUser, db: DB):
 
 
 KEY_INFO = {
-    "openai": {"name": "OpenAI", "env": "OPENAI_API_KEY", "use": "La voz de tu compañero", "url": "https://platform.openai.com/api-keys", "hint": "sk-"},
-    "anthropic": {"name": "Anthropic", "env": "ANTHROPIC_API_KEY", "use": "Tus correcciones después de cada sesión", "url": "https://console.anthropic.com/settings/keys", "hint": "sk-ant-"},
-    "gemini": {"name": "Google Gemini", "env": "GEMINI_API_KEY", "use": "Voz alternativa, más barata (opcional)", "url": "https://aistudio.google.com/apikey", "hint": "AIza"},
+    "openai": {"name": "OpenAI", "env": "OPENAI_API_KEY", "use": "La voz de tu compañero", "use_en": "Your partner's voice", "url": "https://platform.openai.com/api-keys", "hint": "sk-"},
+    "anthropic": {"name": "Anthropic", "env": "ANTHROPIC_API_KEY", "use": "Tus correcciones después de cada sesión", "use_en": "Your corrections after each session", "url": "https://console.anthropic.com/settings/keys", "hint": "sk-ant-"},
+    "gemini": {"name": "Google Gemini", "env": "GEMINI_API_KEY", "use": "Voz alternativa, más barata (opcional)", "use_en": "Backup voice, cheaper (optional)", "url": "https://aistudio.google.com/apikey", "hint": "AIza"},
 }
 
 
@@ -110,7 +127,8 @@ def _setup(db, user: User) -> dict:
         "keys": [
             {
                 "id": p,
-                **KEY_INFO[p],
+                **{k: v for k, v in KEY_INFO[p].items() if k != "use_en"},
+                "use": i18n.pick(KEY_INFO[p], "use"),
                 "source": src[p],
                 "last4": mine[p].last4 if p in mine else None,
                 "verified": bool(mine[p].verified_at) if p in mine else None,

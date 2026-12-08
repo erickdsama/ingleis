@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type UsageDetail } from "../api/client";
 import { BottomNav, C, Round, Tag, TopTitle } from "../components/ui";
+import { locale, t } from "../lib/i18n";
 
-const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const PAID: Record<string, string> = { own: "tu llave", server: "el servidor", none: "sin llave" };
+const monthName = (i: number) => new Date(2000, i, 1).toLocaleDateString(locale(), { month: "short" }).replace(".", "");
+const paidBy = (who: string) => ({ own: t("tu llave", "your key"), server: t("el servidor", "the server"), none: t("sin llave", "no key") })[who] ?? who;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
@@ -19,7 +20,7 @@ export default function Spending() {
   if (!u)
     return (
       <main className="screen">
-        <TopTitle title="Gastos" />
+        <TopTitle title={t("Gastos", "Spending")} />
         <BottomNav />
       </main>
     );
@@ -28,24 +29,24 @@ export default function Spending() {
   const max = Math.max(0.01, ...u.days.map((d) => d.usd));
   const shown = day !== null ? u.days.find((d) => d.day === day) : null;
   const perSession = u.sessions ? u.month_usd / u.sessions : null;
-  const month = MONTHS[new Date().getMonth()];
+  const month = monthName(new Date().getMonth());
   const voicePaid = u.paid_by.openai !== "none" ? u.paid_by.openai : u.paid_by.gemini;
 
   return (
     <main className="screen">
-      <TopTitle title="Gastos" />
+      <TopTitle title={t("Gastos", "Spending")} />
       <div className="card mustard" style={{ gap: 10 }}>
         <span className="row between">
-          <span className="mono">Este mes · {month}</span>
+          <span className="mono">{t("Este mes", "This month")} · {month}</span>
           {u.cheap && (
             <Tag light dot={C.coral}>
-              Modo ahorro
+              {t("Modo ahorro", "Saving mode")}
             </Tag>
           )}
         </span>
         <span className="row between" style={{ alignItems: "baseline" }}>
           <span className="big-num">{usd(u.month_usd)}</span>
-          {u.budget_usd > 0 && <span className="mono">de ${u.budget_usd.toFixed(0)}</span>}
+          {u.budget_usd > 0 && <span className="mono">{t("de", "of")} ${u.budget_usd.toFixed(0)}</span>}
         </span>
         {u.budget_usd > 0 && (
           <span style={{ height: 10, borderRadius: 5, background: "rgba(0,0,0,.18)", overflow: "hidden" }}>
@@ -54,34 +55,34 @@ export default function Spending() {
         )}
         <span style={{ fontSize: 13 }}>
           {u.cheap
-            ? "Ya casi llegas al tope: uso la voz y el análisis más baratos hasta el día 1."
+            ? t("Ya casi llegas al tope: uso la voz y el análisis más baratos hasta el día 1.", "You're close to the cap: I use the cheapest voice and analysis until the 1st.")
             : u.budget_usd > 0
-              ? `Desde $${u.cheap_from_usd.toFixed(0)} cambio a modo ahorro. Nunca te bloqueo.`
-              : "Sin tope mensual en este servidor."}
+              ? t(`Desde $${u.cheap_from_usd.toFixed(0)} cambio a modo ahorro. Nunca te bloqueo.`, `From $${u.cheap_from_usd.toFixed(0)} I switch to saving mode. I never block you.`)
+              : t("Sin tope mensual en este servidor.", "No monthly cap on this server.")}
         </span>
       </div>
 
       <div className="grid2">
         <div className="card aqua" style={{ gap: 4 }}>
-          <span className="mono">Voz</span>
+          <span className="mono">{t("Voz", "Voice")}</span>
           <span className="h-md">{usd(u.voice_usd)}</span>
-          <span style={{ fontSize: 13 }}>{Math.round(u.voice_minutes)} min hablando</span>
+          <span style={{ fontSize: 13 }}>{Math.round(u.voice_minutes)} {t("min hablando", "min talking")}</span>
         </div>
         <div className="card periwinkle" style={{ gap: 4 }}>
-          <span className="mono">Correcciones</span>
+          <span className="mono">{t("Correcciones", "Corrections")}</span>
           <span className="h-md">{usd(u.evaluation_usd)}</span>
-          <span style={{ fontSize: 13 }}>{perSession !== null ? `~${usd(perSession)} por sesión` : "Aún sin sesiones"}</span>
+          <span style={{ fontSize: 13 }}>{perSession !== null ? t(`~${usd(perSession)} por sesión`, `~${usd(perSession)} per session`) : t("Aún sin sesiones", "No sessions yet")}</span>
         </div>
       </div>
 
       <div className="card surface" style={{ gap: 10 }}>
         <span className="row between">
-          <span className="mono muted">Por día · toca una barra</span>
+          <span className="mono muted">{t("Por día · toca una barra", "By day · tap a bar")}</span>
           <span className="mono" style={{ textTransform: "none" }}>
-            {shown ? `${shown.day} ${month} · ${usd(shown.usd)}` : `${u.sessions} ${u.sessions === 1 ? "sesión" : "sesiones"}`}
+            {shown ? `${shown.day} ${month} · ${usd(shown.usd)}` : `${u.sessions} ${u.sessions === 1 ? t("sesión", "session") : t("sesiones", "sessions")}`}
           </span>
         </span>
-        <div role="img" aria-label="Gasto por día este mes" style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 64 }}>
+        <div role="img" aria-label={t("Gasto por día este mes", "Spending per day this month")} style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 64 }}>
           {u.days.map((d) => (
             <button
               key={d.day}
@@ -105,17 +106,17 @@ export default function Spending() {
 
       <div className="card surface" style={{ paddingTop: 4, paddingBottom: 4 }}>
         <div className="list-row">
-          <span>La voz la paga</span>
-          <span className="mono" style={{ color: voicePaid === "none" ? C.coral : C.aqua }}>{PAID[voicePaid]}</span>
+          <span>{t("La voz la paga", "Voice is paid by")}</span>
+          <span className="mono" style={{ color: voicePaid === "none" ? C.coral : C.aqua }}>{paidBy(voicePaid)}</span>
         </div>
         <div className="list-row">
-          <span>Las correcciones</span>
-          <span className="mono" style={{ color: u.paid_by.anthropic === "none" ? C.coral : C.aqua }}>{PAID[u.paid_by.anthropic]}</span>
+          <span>{t("Las correcciones", "Corrections")}</span>
+          <span className="mono" style={{ color: u.paid_by.anthropic === "none" ? C.coral : C.aqua }}>{paidBy(u.paid_by.anthropic)}</span>
         </div>
         {u.previous.map((m) => (
           <div key={m.month} className="list-row">
             <span>
-              {MONTHS[Number(m.month.slice(5)) - 1]} {m.month.slice(0, 4)}
+              {monthName(Number(m.month.slice(5)) - 1)} {m.month.slice(0, 4)}
             </span>
             <span className="mono muted">{usd(m.usd)}</span>
           </div>
@@ -124,13 +125,13 @@ export default function Spending() {
 
       {u.accounts && (
         <div className="card surface" style={{ paddingTop: 12, paddingBottom: 4 }}>
-          <span className="mono muted">Todas las cuentas · este mes</span>
+          <span className="mono muted">{t("Todas las cuentas · este mes", "All accounts · this month")}</span>
           {u.accounts.map((a) => (
             <div key={a.email} className="list-row">
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{a.email}</span>
               <span className="row" style={{ gap: 8, flex: "none" }}>
                 <Tag dot={a.server_keys ? C.periwinkle : a.own_keys ? C.aqua : C.coral}>
-                  {a.server_keys ? "Servidor" : a.own_keys ? "Sus llaves" : "Sin llaves"}
+                  {a.server_keys ? t("Servidor", "Server") : a.own_keys ? t("Sus llaves", "Own keys") : t("Sin llaves", "No keys")}
                 </Tag>
                 <span className="mono">{usd(a.month_usd)}</span>
               </span>
@@ -141,12 +142,12 @@ export default function Spending() {
 
       <Link to="/perfil/llaves" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow h-sm" style={{ fontSize: 18 }}>
-          Tus llaves de API
+          {t("Tus llaves de API", "Your API keys")}
         </span>
         <Round icon="arrow" size={36} />
       </Link>
       <p className="lead" style={{ fontSize: 12 }}>
-        Estimado con precios de lista. El cobro real lo ves en la consola de cada proveedor.
+        {t("Estimado con precios de lista. El cobro real lo ves en la consola de cada proveedor.", "Estimated with list prices. See the real charge in each provider's console.")}
       </p>
       <BottomNav />
     </main>

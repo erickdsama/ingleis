@@ -2,20 +2,23 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type PracticeSession, type Progress, type Skill, type StudyPlan } from "../api/client";
 import { BottomNav, Mascot, Tag, TopTitle, C } from "../components/ui";
+import { locale, t } from "../lib/i18n";
 
-const MODE_NAMES: Record<string, string> = {
-  diagnostic: "Diagnóstico",
-  today: "Sesión de hoy",
-  news: "Noticias",
-  situation: "Situación",
-  structures: "Estructuras",
-  story: "Historia 4/3/2",
-  free: "Plática libre",
-  check: "Chequeo de la semana",
-};
+const modeName = (mode: string): string | undefined =>
+  ({
+    diagnostic: t("Diagnóstico", "Diagnostic"),
+    today: t("Sesión de hoy", "Today's session"),
+    news: t("Noticias", "News"),
+    situation: t("Situación", "Situation"),
+    structures: t("Estructuras", "Structures"),
+    story: t("Historia 4/3/2", "4/3/2 story"),
+    free: t("Plática libre", "Free talk"),
+    check: t("Chequeo de la semana", "Weekly check"),
+  })[mode];
 const COLORS = [C.coral, C.aqua, C.mustard, C.periwinkle];
 const DONE = new Set(["finished", "evaluating", "evaluated", "failed"]);
-const STATUS: Record<string, string> = { paused: "En pausa", evaluating: "Analizando", failed: "Sin analizar" };
+const statusName = (s: string): string | undefined =>
+  ({ paused: t("En pausa", "Paused"), evaluating: t("Analizando", "Analyzing"), failed: t("Sin analizar", "Not analyzed") })[s];
 
 export default function History() {
   const [items, setItems] = useState<PracticeSession[] | null>(null);
@@ -38,24 +41,24 @@ export default function History() {
 
   return (
     <main className="screen">
-      <TopTitle title="Progreso" right={progress?.level ? <Tag dot={C.aqua}>Nivel {progress.level}</Tag> : undefined} />
-      {error && <p className="error">No pude cargar tu historial.</p>}
+      <TopTitle title={t("Progreso", "Progress")} right={progress?.level ? <Tag dot={C.aqua}>{t("Nivel", "Level")} {progress.level}</Tag> : undefined} />
+      {error && <p className="error">{t("No pude cargar tu historial.", "I couldn't load your history.")}</p>}
       <div className="grid2">
         <div className="card mustard tile">
           <span className="big-num">{minutes}</span>
-          <span>minutos practicados</span>
+          <span>{t("minutos practicados", "minutes practiced")}</span>
         </div>
         <div className="card aqua tile">
           <span className="big-num">{speaking}</span>
-          <span>minutos hablando tú</span>
+          <span>{t("minutos hablando tú", "minutes of you talking")}</span>
         </div>
       </div>
       <WeekTrend plan={plan} />
       {working.length > 0 && (
         <div className="card surface">
           <span className="row between">
-            <span className="mono muted">Lo que más te cuesta</span>
-            <Link to="/habilidades" className="mono" style={{ color: C.aqua }}>Ver tu mapa</Link>
+            <span className="mono muted">{t("Lo que más te cuesta", "What's hardest for you")}</span>
+            <Link to="/habilidades" className="mono" style={{ color: C.aqua }}>{t("Ver tu mapa", "See your map")}</Link>
           </span>
           {working.map((k) => (
             <Link key={k.key} to={`/habilidades/${k.key}`} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "4px 0" }}>
@@ -72,40 +75,40 @@ export default function History() {
       )}
       <div className="grid2">
         <Link to="/habilidades" className="card surface tile" style={{ minHeight: 96 }}>
-          <span className="mono" style={{ color: C.aqua }}>Tu mapa</span>
-          <span className="h-sm" style={{ fontSize: 20 }}>Tus habilidades</span>
+          <span className="mono" style={{ color: C.aqua }}>{t("Tu mapa", "Your map")}</span>
+          <span className="h-sm" style={{ fontSize: 20 }}>{t("Tus habilidades", "Your skills")}</span>
         </Link>
         <Link to="/tips" className="card surface tile" style={{ minHeight: 96 }}>
           <span className="mono" style={{ color: C.mustard }}>1 min</span>
-          <span className="h-sm" style={{ fontSize: 20 }}>Gramática rápida</span>
+          <span className="h-sm" style={{ fontSize: 20 }}>{t("Gramática rápida", "Quick grammar")}</span>
         </Link>
       </div>
       {items && items.length === 0 && (
         <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "flex-end" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="mono">Todavía nada</span>
-            <span className="h-sm">Tu primera plática aparece aquí</span>
+            <span className="mono">{t("Todavía nada", "Nothing yet")}</span>
+            <span className="h-sm">{t("Tu primera plática aparece aquí", "Your first talk shows up here")}</span>
           </span>
           <Mascot color={C.aqua} size={70} mood="smile" />
         </div>
       )}
       {items && items.length > 0 && (
         <div className="card surface" style={{ paddingTop: 10, paddingBottom: 6 }}>
-          <span className="mono muted" style={{ paddingTop: 6 }}>Tus sesiones</span>
+          <span className="mono muted" style={{ paddingTop: 6 }}>{t("Tus sesiones", "Your sessions")}</span>
           {items.map((s, i) => {
             return (
               <Link key={s.id} to={DONE.has(s.status) ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-row">
                 <span className="row" style={{ gap: 10 }}>
                   <span style={{ width: 10, height: 10, borderRadius: 5, background: COLORS[i % COLORS.length], flex: "none" }} />
                   <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span style={{ fontWeight: 600 }}>{String(s.plan.title ?? MODE_NAMES[s.mode] ?? s.mode)}</span>
+                    <span style={{ fontWeight: 600 }}>{String(s.plan.title ?? modeName(s.mode) ?? s.mode)}</span>
                     <span className="mono muted" style={{ fontSize: 11 }}>
-                      {new Date(s.started_at ?? s.created_at).toLocaleDateString()}
+                      {new Date(s.started_at ?? s.created_at).toLocaleDateString(locale())}
                     </span>
                   </span>
                 </span>
                 <span className="mono" style={{ fontSize: 11, textAlign: "right", flex: "none" }}>
-                  {STATUS[s.status] ?? `${Math.max(1, Math.round(s.active_ms / 60000))} min`}
+                  {statusName(s.status) ?? `${Math.max(1, Math.round(s.active_ms / 60000))} min`}
                 </span>
               </Link>
             );
@@ -126,23 +129,23 @@ function WeekTrend({ plan }: { plan: StudyPlan | null }) {
   return (
     <Link to="/plan" className="card surface" style={{ gap: 10 }}>
       <span className="row between">
-        <span className="mono muted">Semana a semana</span>
-        <span className="mono" style={{ color: C.aqua }}>Tu plan →</span>
+        <span className="mono muted">{t("Semana a semana", "Week by week")}</span>
+        <span className="mono" style={{ color: C.aqua }}>{t("Tu plan →", "Your plan →")}</span>
       </span>
       {weeks.length === 0 ? (
-        <span style={{ fontSize: 14, color: C.muted }}>Tus muletillas y tu fluidez por semana aparecen después de tus primeras sesiones analizadas.</span>
+        <span style={{ fontSize: 14, color: C.muted }}>{t("Tus muletillas y tu fluidez por semana aparecen después de tus primeras sesiones analizadas.", "Your filler words and fluency per week show up after your first analyzed sessions.")}</span>
       ) : (
         weeks.map((w) => (
           <span key={`${w.index}-${w.focus}`} style={{ display: "grid", gridTemplateColumns: "54px 1fr 72px", gap: 10, alignItems: "center" }}>
-            <span className="mono muted">Sem {w.index}</span>
+            <span className="mono muted">{t("Sem", "Wk")} {w.index}</span>
             <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
               <span style={{ display: "block", height: "100%", width: `${((w.filler_per_min ?? 0) / maxF) * 100}%`, background: C.coral }} />
             </span>
-            <span className="mono" style={{ textAlign: "right", textTransform: "none" }}>{w.wpm !== undefined ? `${Math.round(w.wpm)} p/min` : "—"}</span>
+            <span className="mono" style={{ textAlign: "right", textTransform: "none" }}>{w.wpm !== undefined ? `${Math.round(w.wpm)} ${t("p/min", "wpm")}` : "—"}</span>
           </span>
         ))
       )}
-      {weeks.length > 0 && <span className="mono muted" style={{ fontSize: 11, textTransform: "none" }}>Barra: muletillas por minuto (menos es mejor) · derecha: palabras por minuto</span>}
+      {weeks.length > 0 && <span className="mono muted" style={{ fontSize: 11, textTransform: "none" }}>{t("Barra: muletillas por minuto (menos es mejor) · derecha: palabras por minuto", "Bar: filler words per minute (fewer is better) · right: words per minute")}</span>}
     </Link>
   );
 }

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { PlanSlot, StudyPlan } from "../api/client";
+import { t } from "../lib/i18n";
 import { Round, C } from "./ui";
 
 const SLOT_COLOR: Record<PlanSlot["status"], string> = { done: C.aqua, next: C.coral, pending: "#3a3a3a" };
@@ -31,14 +32,14 @@ export function WeekCard({ plan }: { plan: StudyPlan }) {
     <Link to="/plan" className="card surface" style={{ gap: 12 }}>
       <span className="row between" style={{ alignItems: "flex-start" }}>
         <span style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-          <span className="mono" style={{ color: C.aqua }}>Tu semana · {week.index} de {cycle.weeks}</span>
-          <span className="h-sm clamp2" style={{ fontSize: 22 }}>Foco: {week.focus_name ?? "por definir"}</span>
+          <span className="mono" style={{ color: C.aqua }}>{t("Tu semana", "Your week")} · {week.index} {t("de", "of")} {cycle.weeks}</span>
+          <span className="h-sm clamp2" style={{ fontSize: 22 }}>{t("Foco", "Focus")}: {week.focus_name ?? t("por definir", "to be decided")}</span>
         </span>
         <Round icon="arrow" size={36} tone="white" />
       </span>
       <SlotDots slots={week.slots} />
       <span className="row between">
-        <span className="mono muted">Meta {cycle.start_level} → {cycle.target_level}</span>
+        <span className="mono muted">{t("Meta", "Goal")} {cycle.start_level} → {cycle.target_level}</span>
         <span className="mono" style={{ color: C.mustard }}>{pct}%</span>
       </span>
       <Bar value={cycle.goal.progress} />

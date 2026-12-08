@@ -1,7 +1,7 @@
 package jobs
 
 // PromptVersion is stored with every evaluation, so results can be compared across prompt changes.
-const PromptVersion = "eval-v2"
+const PromptVersion = "eval-v3"
 
 // MeetingPromptVersion is stored with evaluations of uploaded meetings.
 const MeetingPromptVersion = "eval-meeting-v1"
@@ -26,7 +26,7 @@ const evalRules = `Your job is to give feedback that helps this person speak bet
 2. Corrections: pick the most useful ones, ordered by how much fixing them would improve the learner's everyday speaking (frequent and meaning-changing first). Give 3 to 6, fewer only if there really are fewer clear errors. Prefer recurring patterns over one-off slips. "better" is how a fluent speaker would say the same idea naturally, keeping the learner's meaning and level; change as little as needed.
 3. Speech-to-text is imperfect. Do not correct something that is probably a transcription artifact (missing punctuation, a homophone, a garbled word). Never correct pronunciation from text. If you are unsure whether it was an error, leave it out.
 4. Tag each correction with the single best skill key from the list given. "naturalness" is for correct-but-unnatural phrasing; "structure" is for how ideas are organized.
-5. Explanations ("why_es", "note_es", "evidence_es", "summary_es", "next_steps_es") are in Spanish, short, concrete and warm, written to the learner as "tú". One or two sentences each. No grammar jargon without an example.
+5. Explanations ("why_es", "note_es", "evidence_es", "summary_es", "next_steps_es") are written in the learner's feedback_language (Spanish, to the learner as "tú", unless it says English; the field names keep "_es" either way). Short, concrete and warm. One or two sentences each. No grammar jargon without an example.
 6. "strength": one specific thing the learner did well, with its quote.
 7. "skills": score only skills you actually observed in this session, 1 (frequent errors or avoided) to 5 (consistently correct and natural). Include the skills of your corrections.
 8. "level_estimate": CEFR level for spoken production in this session, based on range, accuracy, fluency and coherence. Be honest; a short or very guided session gives a less certain estimate, so lean to the lower plausible level. "level_cefrj" is the same judgment as a CEFR-J sub-level (A1.1 to B2.2, then C1, C2), and must fall inside level_estimate.

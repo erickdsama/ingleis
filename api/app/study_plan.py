@@ -25,9 +25,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import scenarios
+from .i18n import tr
 from .models import Evaluation, PracticeSession, Profile, ReviewItem, SkillScore, StudyCycle, StudyWeek
 from .session_state import now
-from .skills import BY_KEY
+from .skills import BY_KEY, skill_name
 
 CYCLE_WEEKS = 4
 SUBLEVELS = ["A1.1", "A1.2", "A1.3", "A2.1", "A2.2", "B1.1", "B1.2", "B2.1", "B2.2", "C1", "C2"]
@@ -54,15 +55,23 @@ ACCEPTS = {
     "free": {"free", "news"},
     "check": {"check"},
 }
-SLOT_LABEL = {
-    "situation": "Situación de trabajo",
-    "structures": "Estructuras",
-    "news": "Noticia del día",
-    "story": "Historia 4/3/2",
-    "free": "Plática libre",
-    "check": "Chequeo de la semana",
+_SLOT_LABEL = {
+    "situation": ("Situación de trabajo", "Work situation"),
+    "structures": ("Estructuras", "Structures"),
+    "news": ("Noticia del día", "News of the day"),
+    "story": ("Historia 4/3/2", "4/3/2 story"),
+    "free": ("Plática libre", "Free talk"),
+    "check": ("Chequeo de la semana", "Weekly check"),
 }
-DIFFICULTY_LABEL = {1: "Con apoyo", 2: "Normal", 3: "Reto"}
+_DIFFICULTY_LABEL = {1: ("Con apoyo", "Supported"), 2: ("Normal", "Normal"), 3: ("Reto", "Challenge")}
+
+
+def slot_label(mode: str) -> str:
+    return tr(*_SLOT_LABEL[mode])
+
+
+def difficulty_label(d: int) -> str:
+    return tr(*_DIFFICULTY_LABEL[d])
 
 
 # --- Levels and numbers ---------------------------------------------------------------------------
@@ -112,6 +121,21 @@ def metrics(rows) -> dict[str, float] | None:
                 vals[k].append(float(v))
     out = {k: round(mean(v), 2) for k, v in vals.items() if v}
     return out or None
+
+
+def level_at_least(level: str, floor: str) -> bool:
+    a, b = sublevel(level), sublevel(floor)
+    return bool(a and b) and SUBLEVELS.index(a) >= SUBLEVELS.index(b)
+
+
+def measured_level(db: Session, user_id) -> str | None:
+    """The newest level the evaluator gave (never the declared one)."""
+    for _, ev in _evaluated(db, user_id, limit=5):
+        c = ev.content or {}
+        lv = sublevel(c.get("level_cefrj")) or sublevel(c.get("level_estimate"))
+        if lv:
+            return lv
+    return None
 
 
 def latest_level(db: Session, profile: Profile) -> str:
@@ -429,7 +453,7 @@ def goal_progress(db: Session, cycle: StudyCycle) -> dict[str, Any]:
         sc = scores.get(f["key"])
         cur = round(sc.score, 1) if sc else None
         part = _part(f.get("start", 0.0), cur, MASTERED) if cur is not None else 0.0
-        skills.append({"key": f["key"], "name": BY_KEY.get(f["key"], {}).get("name_es", f["key"]), "score": cur, "part": round(part or 0.0, 2)})
+        skills.append({"key": f["key"], "name": skill_name(f["key"], f["key"]), "score": cur, "part": round(part or 0.0, 2)})
     cur = metrics(_evaluated(db, cycle.user_id, since=cycle.started_at, until=cycle.closed_at, limit=3)) or {}
     b, t = cycle.baseline or {}, goal_targets(cycle)
     fillers = _part(b.get("filler_per_min"), cur.get("filler_per_min"), t.get("filler_per_min"), lower_is_better=True)
@@ -464,7 +488,7 @@ def weekly_numbers(db: Session, user_id, weeks: list[StudyWeek]) -> list[dict]:
                 *([PracticeSession.created_at <= w.closed_at] if w.closed_at else []),
             )
         ).all()
-        out.append({"index": w.index, "focus": w.focus, "focus_name": BY_KEY.get(w.focus or "", {}).get("name_es"), "sessions": len(done), "closed": w.closed_at is not None, **m})
+        out.append({"index": w.index, "focus": w.focus, "focus_name": skill_name(w.focus), "sessions": len(done), "closed": w.closed_at is not None, **m})
     return out
 
 

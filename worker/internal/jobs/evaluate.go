@@ -60,6 +60,8 @@ type sessionCtx struct {
 	ActiveMs                 int64
 	Role, Goal, GoalDetail   *string
 	Comfort, Level           *string
+	// Interface language (es | en): the explanations are written in it.
+	UILanguage *string
 }
 
 type Turn struct {
@@ -247,12 +249,12 @@ func (w *EvaluateWorker) loadSession(ctx context.Context, id string) (*sessionCt
 	var plan []byte
 	err := w.Pool.QueryRow(ctx, `
 		SELECT s.id::text, s.user_id::text, s.status, s.mode, s.plan, s.planned_minutes, s.active_ms,
-		       p.role, p.goal, p.goal_detail, p.comfort, p.level_declared
+		       p.role, p.goal, p.goal_detail, p.comfort, p.level_declared, p.ui_language
 		FROM practice_sessions s
 		LEFT JOIN profiles p ON p.user_id = s.user_id
 		WHERE s.id = $1`, id).Scan(
 		&s.ID, &s.UserID, &s.Status, &s.Mode, &plan, &s.PlannedMinutes, &s.ActiveMs,
-		&s.Role, &s.Goal, &s.GoalDetail, &s.Comfort, &s.Level)
+		&s.Role, &s.Goal, &s.GoalDetail, &s.Comfort, &s.Level, &s.UILanguage)
 	if err != nil {
 		return nil, err
 	}
@@ -424,8 +426,12 @@ func BuildUserPrompt(s *sessionCtx, turns []Turn, d audio.Delivery, skills []str
 	if goal == "other" {
 		goal = deref(s.GoalDetail, "speak English with confidence")
 	}
-	fmt.Fprintf(&b, "<learner job=%q goal=%q comfort=%q self_reported_level=%q/>\n",
-		deref(s.Role, "professional"), goal, deref(s.Comfort, "unknown"), deref(s.Level, "unknown"))
+	feedback := "Spanish"
+	if deref(s.UILanguage, "es") == "en" {
+		feedback = "English"
+	}
+	fmt.Fprintf(&b, "<learner job=%q goal=%q comfort=%q self_reported_level=%q feedback_language=%q/>\n",
+		deref(s.Role, "professional"), goal, deref(s.Comfort, "unknown"), deref(s.Level, "unknown"), feedback)
 	plan, _ := json.Marshal(s.Plan)
 	fmt.Fprintf(&b, "<session mode=%q planned_minutes=\"%d\" active_minutes=\"%.1f\">%s</session>\n", s.Mode, s.PlannedMinutes, float64(s.ActiveMs)/60000, clip(string(plan), 2000))
 	fmt.Fprintf(&b, "<skill_keys>%s</skill_keys>\n", strings.Join(skills, ", "))

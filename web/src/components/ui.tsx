@@ -2,6 +2,7 @@
  * the step bar and the bottom navigation. Sizes and colors follow the approved canvas (rows G-J). */
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { t } from "../lib/i18n";
 
 export const C = {
   bg: "#1C1C1C",
@@ -172,7 +173,7 @@ export function Tag({ dot, children, light = false }: { dot?: string; children: 
 export function TopTitle({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   return (
     <div className="top-title">
-      {back && <Round icon="back" to={back} label="Atrás" />}
+      {back && <Round icon="back" to={back} label={t("Atrás", "Back")} />}
       <h1 className="h-lg">{title}</h1>
       {right && <span style={{ marginLeft: "auto" }}>{right}</span>}
     </div>
@@ -181,10 +182,10 @@ export function TopTitle({ title, back, right }: { title: string; back?: string;
 
 export function BottomNav() {
   const items = [
-    { to: "/", icon: "home", label: "Inicio" },
-    { to: "/practicar", icon: "talk", label: "Practicar" },
-    { to: "/repaso", icon: "review", label: "Repaso" },
-    { to: "/historial", icon: "stats", label: "Progreso" },
+    { to: "/", icon: "home", label: t("Inicio", "Home") },
+    { to: "/practicar", icon: "talk", label: t("Practicar", "Practice") },
+    { to: "/repaso", icon: "review", label: t("Repaso", "Review") },
+    { to: "/historial", icon: "stats", label: t("Progreso", "Progress") },
   ];
   // Skills and grammar tips live under Progreso.
   const { pathname } = useLocation();

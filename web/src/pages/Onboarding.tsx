@@ -4,6 +4,7 @@ import { ApiError, api, type Options, type UserProfile } from "../api/client";
 import { Choice } from "../components/Choice";
 import { MicGate } from "../components/MicGate";
 import { Cta, Mascot, Steps, C } from "../components/ui";
+import { t } from "../lib/i18n";
 import { useMicPermission } from "../lib/micPermission";
 
 // No level question: the comfort answer gives a starting point and the diagnostic adjusts it.
@@ -30,7 +31,7 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
   const goalInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    api<Options>("/v1/onboarding/options").then(setOpts).catch(() => setError("No pude cargar las opciones."));
+    api<Options>("/v1/onboarding/options").then(setOpts).catch(() => setError(t("No pude cargar las opciones.", "I couldn't load the options.")));
   }, []);
 
   useEffect(() => {
@@ -47,11 +48,11 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
         onDone(p);
         nav("/", { replace: true });
       })
-      .catch(() => setError("No se guardó. Intenta otra vez."));
+      .catch(() => setError(t("No se guardó. Intenta otra vez.", "It wasn't saved. Try again.")));
   }, [step, mic.state, nav, onDone]);
 
   if (step === 3) return <MicGate state={mic.state} onRequest={() => void mic.request()} />;
-  if (!opts) return <main className="screen"><p className="lead">{error ?? "Cargando…"}</p></main>;
+  if (!opts) return <main className="screen"><p className="lead">{error ?? t("Cargando…", "Loading…")}</p></main>;
 
   const pickRole = (ids: string[]) => {
     setRoleChip(ids);
@@ -72,7 +73,7 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
       if (editing && next > 2) nav("/perfil", { replace: true });
       else setStep(next);
     } catch (e) {
-      setError(e instanceof ApiError ? `No se guardó (${e.code}).` : "No se guardó.");
+      setError(e instanceof ApiError ? t(`No se guardó (${e.code}).`, `It wasn't saved (${e.code}).`) : t("No se guardó.", "It wasn't saved."));
     } finally {
       setBusy(false);
     }
@@ -94,15 +95,15 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
       <Steps step={step + 1} total={3} />
       {step === 0 && (
         <>
-          {hero("Sobre ti", "¿A qué te dedicas?", C.coral, C.bg, C.aqua, "oh")}
-          <p className="lead">Son ejemplos. Elige uno o escríbelo con tus palabras.</p>
+          {hero(t("Sobre ti", "About you"), t("¿A qué te dedicas?", "What do you do?"), C.coral, C.bg, C.aqua, "oh")}
+          <p className="lead">{t("Son ejemplos. Elige uno o escríbelo con tus palabras.", "These are examples. Pick one or write it in your own words.")}</p>
           <Choice
-            options={[...opts.roles.map((r) => ({ id: r.id, label: r.label })), { id: "other", label: "Otra cosa…" }]}
+            options={[...opts.roles.map((r) => ({ id: r.id, label: r.label })), { id: "other", label: t("Otra cosa…", "Something else…") }]}
             value={roleChip}
             onChange={pickRole}
           />
           <label className="field">
-            <span className="mono muted">{roleChip[0] === "other" ? "Tu puesto" : "Con tus palabras (opcional)"}</span>
+            <span className="mono muted">{roleChip[0] === "other" ? t("Tu puesto", "Your job") : t("Con tus palabras (opcional)", "In your own words (optional)")}</span>
             <input
               ref={roleInput}
               value={role}
@@ -124,16 +125,16 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
               )
             }
           >
-            Seguir
+            {t("Seguir", "Next")}
           </Cta>
         </>
       )}
       {step === 1 && (
         <>
-          {hero("Tu meta", "¿Para qué necesitas inglés?", C.periwinkle, C.white, C.aqua, "smile")}
-          <p className="lead">Tus prácticas salen de aquí. Lo cambias cuando quieras.</p>
+          {hero(t("Tu meta", "Your goal"), t("¿Para qué necesitas inglés?", "What do you need English for?"), C.periwinkle, C.white, C.aqua, "smile")}
+          <p className="lead">{t("Tus prácticas salen de aquí. Lo cambias cuando quieras.", "Your practice comes from this. Change it any time.")}</p>
           <Choice
-            options={[...opts.goals, { id: "other", label: "Otra cosa…" }]}
+            options={[...opts.goals, { id: "other", label: t("Otra cosa…", "Something else…") }]}
             value={goal}
             onChange={(v) => {
               setGoal(v);
@@ -142,33 +143,33 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
           />
           {goal[0] === "other" && (
             <label className="field">
-              <span className="mono muted">Cuéntame</span>
+              <span className="mono muted">{t("Cuéntame", "Tell me")}</span>
               <input ref={goalInput} value={goalDetail} onChange={(e) => setGoalDetail(e.target.value)} placeholder="Run the daily standup with my US team" />
             </label>
           )}
           <span className="spacer" />
           <div className="cta-row">
             <Cta tone="dark" icon={null} onClick={() => setStep(0)}>
-              Atrás
+              {t("Atrás", "Back")}
             </Cta>
             <Cta
               disabled={busy || !goal.length || (goal[0] === "other" && goalDetail.trim().length < 3)}
               onClick={() => void save({ goal: goal[0], goal_detail: goal[0] === "other" ? goalDetail.trim() : null }, 2)}
             >
-              Seguir
+              {t("Seguir", "Next")}
             </Cta>
           </div>
         </>
       )}
       {step === 2 && (
         <>
-          {hero("Cómo se siente", "¿Cómo te sientes hablando inglés?", C.mustard, C.bg, C.coral, "oh")}
-          <p className="lead">No hay respuesta mala. Con esto tu compañero sabe cuánta paciencia tenerte.</p>
+          {hero(t("Cómo se siente", "How it feels"), t("¿Cómo te sientes hablando inglés?", "How do you feel speaking English?"), C.mustard, C.bg, C.coral, "oh")}
+          <p className="lead">{t("No hay respuesta mala. Con esto tu compañero sabe cuánta paciencia tenerte.", "There is no wrong answer. This tells your partner how patient to be.")}</p>
           <Choice options={opts.comfort} value={comfort} onChange={setComfort} wide />
           <span className="spacer" />
           <div className="cta-row">
             <Cta tone="dark" icon={null} onClick={() => setStep(1)}>
-              Atrás
+              {t("Atrás", "Back")}
             </Cta>
             <Cta
               disabled={busy || !comfort.length}
@@ -179,7 +180,7 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
                 )
               }
             >
-              {editing ? "Guardar" : "Seguir"}
+              {editing ? t("Guardar", "Save") : t("Seguir", "Next")}
             </Cta>
           </div>
         </>

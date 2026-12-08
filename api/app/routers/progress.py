@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 
 from ..budget import CHEAP_FROM, month_spend
 from ..config import get_settings
+from .. import i18n
 from ..deps import DB, CurrentUser, api_error, get_owned
 from ..say_it import compare, words
 from .sessions import EXT
@@ -68,7 +69,8 @@ def _item_out(it: ReviewItem, names: dict[str, str]) -> ReviewItemOut:
 
 
 def _skill_names(db) -> dict[str, str]:
-    return {k: n for k, n in db.execute(select(Skill.key, Skill.name_es))}
+    col = Skill.name_en if i18n.current() == "en" else Skill.name_es
+    return {k: n for k, n in db.execute(select(Skill.key, col))}
 
 
 class EvaluationOut(BaseModel):
@@ -290,7 +292,7 @@ def skills(user: CurrentUser, db: DB):
                 key=sk.key,
                 kind=sk.kind,
                 cefr=sk.cefr,
-                name=sk.name_es,
+                name=sk.name_en if i18n.current() == "en" else sk.name_es,
                 name_en=sk.name_en,
                 score=score,
                 samples=samples,

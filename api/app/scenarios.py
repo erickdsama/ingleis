@@ -4,15 +4,17 @@ scenarios replace the random pick later; these stay as the fallback and the fake
 
 import random
 
+from .i18n import tr
+
 SITUATIONS = [
-    {"id": "standup", "who_es": "Tu líder · pregunta de más", "minutes": 10, "title": "Daily stand-up", "scenario": "You are their team lead in a daily stand-up. Ask what they did yesterday, what they'll do today and whether anything is blocking them as a {role}. Ask one follow-up on each."},
-    {"id": "delay", "who_es": "Un cliente · firme pero amable", "minutes": 15, "title": "Explain a delay", "scenario": "You are a client who just learned that something the {role} promised will be late. Be polite but firm; ask why, what the new date is, and what they'll do so it doesn't happen again."},
-    {"id": "deadline", "who_es": "Tu jefe · empuja un poco", "minutes": 10, "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner, a {role}, needs more time. Push back a little and make them justify and propose an alternative."},
-    {"id": "raise", "who_es": "Tu jefe · quiere ejemplos", "minutes": 15, "title": "Ask for a raise", "scenario": "You are their manager in a one-on-one. They want to ask for a raise. Be friendly but ask for concrete examples of their impact as a {role}."},
-    {"id": "newcomer", "who_es": "Alguien nuevo · mucha curiosidad", "minutes": 10, "title": "Onboard a new colleague", "scenario": "You are a new colleague on your first day. Ask the {role} how things work on the team, what tools they use and what you should watch out for."},
-    {"id": "complaint", "who_es": "Un cliente molesto · escéptico", "minutes": 15, "title": "Handle a complaint", "scenario": "You are an unhappy customer or stakeholder. Something went wrong with the work of the {role}. Let them apologize, explain and offer a solution; stay a bit skeptical."},
-    {"id": "interview", "who_es": "Entrevistador · va a fondo", "minutes": 30, "title": "Job interview", "scenario": "You are interviewing them for a {role} position. Ask about their experience, a hard problem they solved, and why they want the job."},
-    {"id": "smalltalk", "who_es": "Alguien de otro equipo · relajado", "minutes": 10, "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine; they work as a {role}. Make small talk: weekend, current projects, something in the news. Keep it light."},
+    {"id": "standup", "who_es": "Tu líder · pregunta de más", "who_en": "Your lead · asks a lot", "minutes": 10, "title": "Daily stand-up", "scenario": "You are their team lead in a daily stand-up. Ask what they did yesterday, what they'll do today and whether anything is blocking them as a {role}. Ask one follow-up on each."},
+    {"id": "delay", "who_es": "Un cliente · firme pero amable", "who_en": "A client · firm but kind", "minutes": 15, "title": "Explain a delay", "scenario": "You are a client who just learned that something the {role} promised will be late. Be polite but firm; ask why, what the new date is, and what they'll do so it doesn't happen again."},
+    {"id": "deadline", "who_es": "Tu jefe · empuja un poco", "who_en": "Your boss · pushes a bit", "minutes": 10, "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner, a {role}, needs more time. Push back a little and make them justify and propose an alternative."},
+    {"id": "raise", "who_es": "Tu jefe · quiere ejemplos", "who_en": "Your boss · wants examples", "minutes": 15, "title": "Ask for a raise", "scenario": "You are their manager in a one-on-one. They want to ask for a raise. Be friendly but ask for concrete examples of their impact as a {role}."},
+    {"id": "newcomer", "who_es": "Alguien nuevo · mucha curiosidad", "who_en": "Someone new · very curious", "minutes": 10, "title": "Onboard a new colleague", "scenario": "You are a new colleague on your first day. Ask the {role} how things work on the team, what tools they use and what you should watch out for."},
+    {"id": "complaint", "who_es": "Un cliente molesto · escéptico", "who_en": "An upset client · skeptical", "minutes": 15, "title": "Handle a complaint", "scenario": "You are an unhappy customer or stakeholder. Something went wrong with the work of the {role}. Let them apologize, explain and offer a solution; stay a bit skeptical."},
+    {"id": "interview", "who_es": "Entrevistador · va a fondo", "who_en": "Interviewer · digs deep", "minutes": 30, "title": "Job interview", "scenario": "You are interviewing them for a {role} position. Ask about their experience, a hard problem they solved, and why they want the job."},
+    {"id": "smalltalk", "who_es": "Alguien de otro equipo · relajado", "who_en": "Someone from another team · relaxed", "minutes": 10, "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine; they work as a {role}. Make small talk: weekend, current projects, something in the news. Keep it light."},
 ]
 
 STRUCTURES = [
@@ -59,13 +61,13 @@ def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random |
     if mode == "structures":
         s = next((x for x in STRUCTURES if x["id"] == structure), None)
         if s is None and structure:
-            from .skills import BY_KEY
+            from .skills import BY_KEY, skill_name
 
             sk = BY_KEY.get(structure)
             if sk:
                 # Any skill on the map can be drilled: a talk where the learner needs it a lot.
                 name = sk["name_en"].lower()
-                return {"title": sk["name_es"].split(" (")[0], "structure": name, "structure_prompt": f"situations from their work as a {role} where they need {name}", "targets": [name], "skills": [sk["key"]]}
+                return {"title": (skill_name(sk["key"]) or "").split(" (")[0], "structure": name, "structure_prompt": f"situations from their work as a {role} where they need {name}", "targets": [name], "skills": [sk["key"]]}
         s = s or r.choice(STRUCTURES)
         return {"title": s["name"].split(" (")[0].capitalize(), "structure": s["name"], "structure_prompt": s["prompt"], "targets": [s["name"]], "skills": [s["id"]]}
     if mode == "story":
@@ -74,9 +76,9 @@ def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random |
     if mode == "free":
         picks = [FREE_TOPICS[i] for i in interests if i in FREE_TOPICS] or list(FREE_TOPICS.values())
         topics = r.sample(picks, k=min(3, len(picks)))
-        return {"title": "Plática libre", "topics": "; ".join(topics), "topic_list": topics}
+        return {"title": tr("Plática libre", "Free talk"), "topics": "; ".join(topics), "topic_list": topics}
     if mode == "diagnostic":
-        return {"title": "Plática de diagnóstico"}
+        return {"title": tr("Plática de diagnóstico", "Diagnostic talk")}
     if mode == "check":
         return {"title": "Chequeo de la semana"}
     s = r.choice(SITUATIONS)

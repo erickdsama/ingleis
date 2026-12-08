@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import type { Meeting } from "../api/client";
 import { auth } from "../lib/auth";
 import { BottomNav, Cta, Mascot, TopTitle, C } from "../components/ui";
+import { t } from "../lib/i18n";
 
 const MAX_MB = 300;
 
@@ -37,11 +38,12 @@ function send(file: File, title: string, onProgress: (p: number) => void): Promi
   });
 }
 
-const ERRORS: Record<string, string> = {
-  too_large: `El archivo pesa más de ${MAX_MB} MB. Prueba solo el audio (m4a o mp3).`,
-  not_audio: "Ese archivo no es audio ni video.",
-  network: "Se cortó la conexión. Inténtalo otra vez.",
-};
+const errorText = (code: string): string | undefined =>
+  ({
+    too_large: t(`El archivo pesa más de ${MAX_MB} MB. Prueba solo el audio (m4a o mp3).`, `The file is over ${MAX_MB} MB. Try just the audio (m4a or mp3).`),
+    not_audio: t("Ese archivo no es audio ni video.", "That file isn't audio or video."),
+    network: t("Se cortó la conexión. Inténtalo otra vez.", "The connection dropped. Try again."),
+  })[code];
 
 /** Upload a recording of a real meeting: it is evaluated like a practice session, only your part. */
 export default function MeetingUpload() {
@@ -54,7 +56,7 @@ export default function MeetingUpload() {
 
   const pick = (f: File | undefined) => {
     if (!f) return;
-    setError(f.size > MAX_MB * 1024 * 1024 ? ERRORS.too_large : null);
+    setError(f.size > MAX_MB * 1024 * 1024 ? errorText("too_large")! : null);
     setFile(f);
     setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 80));
   };
@@ -68,47 +70,48 @@ export default function MeetingUpload() {
       nav(`/junta/${m.session_id}`);
     } catch (e) {
       setProgress(null);
-      setError(ERRORS[(e as Error).message] ?? "No pude subir el archivo. Inténtalo otra vez.");
+      setError(errorText((e as Error).message) ?? t("No pude subir el archivo. Inténtalo otra vez.", "I couldn't upload the file. Try again."));
     }
   };
 
   const busy = progress !== null;
   return (
     <main className="screen">
-      <TopTitle title="Tu junta real" />
+      <TopTitle title={t("Tu junta real", "Your real meeting")} />
       <div className="card periwinkle" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono">Lo que dijiste de verdad</span>
-          <span className="h-sm">Sube una junta en inglés y te corrijo solo a ti</span>
+          <span className="mono">{t("Lo que dijiste de verdad", "What you really said")}</span>
+          <span className="h-sm">{t("Sube una junta en inglés y te corrijo solo a ti", "Upload a meeting in English and I'll correct only you")}</span>
         </span>
         <Mascot color={C.mustard} size={60} rotate={-8} mood="wow" />
       </div>
 
       <div className="card surface" style={{ gap: 8 }}>
         {[
-          "Sube el audio o video (Zoom, Meet, Teams; hasta 2 h).",
-          "Escucha cada voz y elige la tuya.",
-          "Tus arreglos van al repaso, como en una práctica.",
-        ].map((t, i) => (
-          <span key={t} className="row" style={{ alignItems: "flex-start" }}>
+          t("Sube el audio o video (Zoom, Meet, Teams; hasta 2 h).", "Upload the audio or video (Zoom, Meet, Teams; up to 2 h)."),
+          t("Escucha cada voz y elige la tuya.", "Listen to each voice and pick yours."),
+          t("Tus arreglos van al repaso, como en una práctica.", "Your fixes go to review, like after practice."),
+        ].map((line, i) => (
+          <span key={line} className="row" style={{ alignItems: "flex-start" }}>
             <span className="mono" style={{ width: 26, height: 26, borderRadius: 13, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", background: [C.coral, C.aqua, C.mustard][i], color: C.bg }}>{i + 1}</span>
-            <span style={{ flex: 1, fontSize: 14, lineHeight: 1.3 }}>{t}</span>
+            <span style={{ flex: 1, fontSize: 14, lineHeight: 1.3 }}>{line}</span>
           </span>
         ))}
       </div>
 
       <details className="card aqua">
-        <summary className="mono" style={{ cursor: "pointer" }}>Privacidad de los demás</summary>
+        <summary className="mono" style={{ cursor: "pointer" }}>{t("Privacidad de los demás", "Other people's privacy")}</summary>
         <p style={{ fontSize: 14, lineHeight: 1.45, paddingTop: 6 }}>
-          Graba solo si los demás están de acuerdo. Todo se transcribe en tu propio servidor. La grabación se borra en
-          cuanto eliges tu voz (o a las 24 h). Al evaluador solo le llegan tus frases y, antes de cada una, un pedacito de
-          lo que te dijeron.
+          {t(
+            "Graba solo si los demás están de acuerdo. Todo se transcribe en tu propio servidor. La grabación se borra en cuanto eliges tu voz (o a las 24 h). Al evaluador solo le llegan tus frases y, antes de cada una, un pedacito de lo que te dijeron.",
+            "Only record if everyone agrees. Everything is transcribed on your own server. The recording is deleted as soon as you pick your voice (or after 24 h). The evaluator only gets your lines and, before each one, a short bit of what was said to you.",
+          )}
         </p>
       </details>
 
       {file && (
         <label className="field">
-          <span className="mono muted">Nombre de la junta</span>
+          <span className="mono muted">{t("Nombre de la junta", "Meeting name")}</span>
           <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
         </label>
       )}
@@ -119,7 +122,7 @@ export default function MeetingUpload() {
       {busy ? (
         <div className="card surface" style={{ gap: 10 }}>
           <span className="row between">
-            <span className="mono">Subiendo</span>
+            <span className="mono">{t("Subiendo", "Uploading")}</span>
             <span className="mono">{Math.round((progress ?? 0) * 100)}%</span>
           </span>
           <span style={{ height: 8, borderRadius: 4, background: "#3a3a3a", overflow: "hidden" }}>
@@ -128,11 +131,11 @@ export default function MeetingUpload() {
         </div>
       ) : file && !error ? (
         <div className="cta-row">
-          <Cta tone="dark" icon={null} onClick={() => input.current?.click()}>Cambiar</Cta>
-          <Cta tone="white" icon="arrow" onClick={() => void go()}>Subir</Cta>
+          <Cta tone="dark" icon={null} onClick={() => input.current?.click()}>{t("Cambiar", "Change")}</Cta>
+          <Cta tone="white" icon="arrow" onClick={() => void go()}>{t("Subir", "Upload")}</Cta>
         </div>
       ) : (
-        <Cta tone="white" icon="plus" onClick={() => input.current?.click()}>Elegir archivo</Cta>
+        <Cta tone="white" icon="plus" onClick={() => input.current?.click()}>{t("Elegir archivo", "Choose file")}</Cta>
       )}
       </div>
       <BottomNav />

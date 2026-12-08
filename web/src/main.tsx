@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import "./styles.css";
 import { api, type UserProfile } from "./api/client";
 import { auth } from "./lib/auth";
+import { setLang, t, useLang } from "./lib/i18n";
 import Skills from "./pages/Skills";
 import SkillDetail from "./pages/SkillDetail";
 import Plan from "./pages/Plan";
@@ -34,19 +35,28 @@ function App() {
   const loc = useLocation();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [failed, setFailed] = useState(false);
+  const lang = useLang();
 
   useEffect(() => {
     if (!auth.token()) return;
     api<UserProfile>("/v1/profile").then(setProfile).catch(() => setFailed(true));
   }, []);
 
+  // The profile decides the interface language (it moves to English as the level rises).
+  useEffect(() => {
+    if (profile) setLang(profile.ui_language);
+  }, [profile]);
+
   if (!auth.token()) return <Navigate to="/login" replace />;
-  if (failed) return <main className="screen"><p className="error">No pude hablar con el servidor. Recarga en un momento.</p></main>;
+  if (failed) return <main className="screen"><p className="error">{t("No pude hablar con el servidor. Recarga en un momento.", "I couldn't reach the server. Reload in a moment.")}</p></main>;
   if (!profile) return <main className="screen" />;
   if (!profile.onboarded && loc.pathname !== "/onboarding") return <Navigate to="/onboarding" replace />;
 
+  // Wait for the language to follow the profile, then remount on a change so every screen
+  // (and the labels the API sends) comes back in the new language.
+  if (lang !== profile.ui_language) return <main className="screen" />;
   return (
-    <Routes>
+    <Routes key={lang}>
       <Route path="/" element={<Home profile={profile} />} />
       <Route path="/onboarding" element={<Onboarding profile={profile} onDone={setProfile} />} />
       <Route path="/perfil" element={<Profile profile={profile} onChange={setProfile} />} />

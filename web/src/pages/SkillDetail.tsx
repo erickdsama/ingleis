@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type PracticeSession, type SkillDetail as Detail } from "../api/client";
 import { BottomNav, C, Cta, Icon, Mascot, Tag } from "../components/ui";
+import { t } from "../lib/i18n";
 import { tipFor } from "../lib/tips";
 import { when } from "../lib/when";
 import { LEVEL } from "./Skills";
@@ -38,38 +39,38 @@ export default function SkillDetail() {
   return (
     <main className="screen">
       <div className="kicker">
-        <Link to="/habilidades" className="mono muted">Tu mapa{lv ? ` · ${lv.label}` : ""}</Link>
+        <Link to="/habilidades" className="mono muted">{t("Tu mapa", "Your map")}{lv ? ` · ${lv.label}` : ""}</Link>
       </div>
-      {error && <p className="error">No encontré esta habilidad.</p>}
+      {error && <p className="error">{t("No encontré esta habilidad.", "I couldn't find this skill.")}</p>}
       {d && (
         <>
           <div className={`card big ${lv?.card ?? "surface"}`} style={{ borderRadius: 30, padding: 20, gap: 12 }}>
             <span className="row between">
               <Tag light dot={C.coral}>{d.cefr}</Tag>
-              <span className="mono">{d.samples === 0 ? "Sin datos aún" : `Vista ${d.samples} ${d.samples === 1 ? "vez" : "veces"}`}</span>
+              <span className="mono">{d.samples === 0 ? t("Sin datos aún", "No data yet") : t(`Vista ${d.samples} ${d.samples === 1 ? "vez" : "veces"}`, `Seen ${d.samples} ${d.samples === 1 ? "time" : "times"}`)}</span>
             </span>
             <span className="h-lg" style={{ fontSize: 40 }}>{d.name}</span>
             {d.uses.length > 0 && (
               <>
-                <span className="uses" aria-label="Tus últimos usos">
+                <span className="uses" aria-label={t("Tus últimos usos", "Your last uses")}>
                   {d.uses.map((u) => (
                     <span key={u.session_id} className={u.score >= 4 ? "ok" : ""} style={{ height: `${30 + u.score * 14}%` }} title={u.evidence ?? undefined} />
                   ))}
                 </span>
                 <span className="mono">
-                  {d.uses.length === 1 ? "Último uso" : `Últimos ${d.uses.length} usos`} · {right} bien
+                  {d.uses.length === 1 ? t("Último uso", "Last use") : t(`Últimos ${d.uses.length} usos`, `Last ${d.uses.length} uses`)} · {right} {t("bien", "right")}
                 </span>
               </>
             )}
             {tip && (
               <Link to={`/tips/${tip.id}`} className="pill-link">
-                Ver la regla · 1 min
+                {t("Ver la regla · 1 min", "See the rule · 1 min")}
               </Link>
             )}
           </div>
           <div className="card surface" style={{ gap: 10 }}>
-            <span className="mono muted">Tus frases</span>
-            {d.sentences.length === 0 && <p className="muted">Aún no hay frases tuyas con errores aquí. ¡Bien!</p>}
+            <span className="mono muted">{t("Tus frases", "Your sentences")}</span>
+            {d.sentences.length === 0 && <p className="muted">{t("Aún no hay frases tuyas con errores aquí. ¡Bien!", "None of your sentences have mistakes here yet. Nice!")}</p>}
             {d.sentences.slice(0, 6).map((s) => {
               const ok = s.status === "mastered";
               const isOpen = open === s.id;
@@ -79,7 +80,7 @@ export default function SkillDetail() {
                     <span className="said" style={ok ? undefined : { textDecoration: isOpen ? "line-through" : undefined, opacity: isOpen ? 0.6 : 1 }}>
                       {ok ? s.better : s.said}
                     </span>
-                    <span className={`mark ${ok ? "ok" : "no"}`} aria-label={ok ? "Ya te sale" : "Por repasar"}>
+                    <span className={`mark ${ok ? "ok" : "no"}`} aria-label={ok ? t("Ya te sale", "You've got it") : t("Por repasar", "To review")}>
                       <Icon name={ok ? "check" : "plus"} size={14} stroke={3} />
                     </span>
                   </span>
@@ -104,7 +105,7 @@ export default function SkillDetail() {
           )}
           <span className="spacer" />
           <Cta tone="coral" icon="mic" disabled={busy} onClick={() => void drill()}>
-            Practicarla · 15 min
+            {t("Practicarla · 15 min", "Practice it · 15 min")}
           </Cta>
         </>
       )}

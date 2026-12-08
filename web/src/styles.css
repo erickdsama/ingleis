@@ -429,3 +429,8 @@ input.sheet-option.on::placeholder { color: rgba(28, 28, 28, 0.6); }
 @media (max-height: 760px) {
   .deck .card .reveal .what-text { display: none; }
 }
+
+/* A field inside a dark (surface) card keeps light text. */
+.card .field.on-dark { background: #1f1f1f; }
+.card .field.on-dark input { color: var(--ink); }
+.card .field.on-dark input::placeholder { color: #6a6a6a; }

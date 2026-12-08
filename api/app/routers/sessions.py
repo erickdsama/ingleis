@@ -62,7 +62,7 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         body.plan.pop(k, None)
     if mode == "news":
         # Headline comes from our own table; with no news available it becomes a free talk.
-        plan = news_plan(db, user, interests, body.plan.get("news_id"))
+        plan = news_plan(db, profile, interests, body.plan.get("news_id"))
         if plan is None:
             mode, plan = "free", plan_for("free", role=role, interests=interests)
     elif mode == "situation" and set(body.plan) == {"situation"} and str(body.plan["situation"]).startswith("personal:"):

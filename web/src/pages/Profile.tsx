@@ -67,7 +67,10 @@ export default function Profile({ profile, onChange }: { profile: UserProfile; o
         <Round icon="arrow" />
       </Link>
       <div className="card surface">
-        <span className="mono muted">Tus temas de noticias</span>
+        <span className="row between">
+          <span className="mono muted">Tus temas de noticias</span>
+          <Link to="/perfil/noticias" className="mono" style={{ color: C.aqua }}>Fuentes →</Link>
+        </span>
         <Choice
           options={opts.interests}
           value={profile.interests}

@@ -77,6 +77,11 @@ class Profile(Base):
     level_declared: Mapped[str | None] = mapped_column(String(4))
     # News topics: drive the GDELT query and the suggested topics.
     interests: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # RSS/Atom feeds the learner reads news from: [{url, title}]. NULL = the suggested defaults for
+    # their role and topics (feeds.py) until they change the list.
+    news_feeds: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+    # Also show general news (GDELT, Hacker News) for their topics, after their own feeds.
+    news_general: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     ui_language: Mapped[str] = mapped_column(String(2), default="es")
     daily_minutes: Mapped[int] = mapped_column(Integer, default=15)
     # How many sessions a week the study plan counts on (3 to 6).
@@ -256,7 +261,8 @@ class NewsItem(Base):
 
     __tablename__ = "news_items"
     id: Mapped[uuid.UUID] = uuid_pk()
-    source: Mapped[str] = mapped_column(String(20))  # gdelt | hn
+    source: Mapped[str] = mapped_column(String(20))  # gdelt | hn | rss
+    # An interest id (catalog.INTERESTS) or "feed:<hash>" for a learner's RSS feed.
     topic: Mapped[str] = mapped_column(String(40), index=True)
     title: Mapped[str] = mapped_column(Text)
     url: Mapped[str] = mapped_column(Text, unique=True)

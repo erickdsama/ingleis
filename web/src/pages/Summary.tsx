@@ -9,8 +9,8 @@ function mins(ms: number) {
   return (ms / 60000).toFixed(1).replace(/\.0$/, "");
 }
 
-const steps = () => [
-  t("Transcribiendo tu audio", "Transcribing your audio"),
+const steps = (meeting: boolean) => [
+  meeting ? t("Juntando tus frases de la junta", "Collecting your lines from the meeting") : t("Transcribiendo tu audio", "Transcribing your audio"),
   t("Buscando muletillas y pausas", "Looking for filler words and pauses"),
   t("Revisando gramática y estructura", "Checking grammar and structure"),
   t("Eligiendo tus 3 arreglos más útiles", "Picking your 3 most useful fixes"),
@@ -64,6 +64,7 @@ export default function Summary() {
   }, [ev?.status, load]);
 
   if (!s) return <main className="screen" />;
+  const meeting = s.mode === "meeting";
   const total = s.user_speech_ms + s.tutor_speech_ms;
   const share = total ? Math.round((s.user_speech_ms / total) * 100) : null;
   const header = (title: string) => (
@@ -79,23 +80,27 @@ export default function Summary() {
   };
 
   if (!ev || ev.status === "queued") {
-    const STEPS = steps();
+    const STEPS = steps(meeting);
     const step = Math.min(STEPS.length - 1, Math.floor(tick / 3));
     return (
       <main className="screen">
         <span className="mono muted">{Math.max(1, Math.round(s.active_ms / 60000))} min · {String(s.plan.title ?? t("Sesión", "Session"))}</span>
-        <h1 className="h-xl" style={{ fontSize: 56 }}>{t("¡Buena plática!", "Good talk!")}</h1>
+        <h1 className="h-xl" style={{ fontSize: 56 }}>{meeting ? t("Tu junta", "Your meeting") : t("¡Buena plática!", "Good talk!")}</h1>
         <div className="card coral big" style={{ flexDirection: "row", alignItems: "center" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span className="mono">{t("Mientras esperas", "While you wait")}</span>
             <span className="h-md">
-              {share !== null ? t(`Hablaste ${share}% del tiempo`, `You talked ${share}% of the time`) : t(`Practicaste ${mins(s.active_ms)} min`, `You practiced ${mins(s.active_ms)} min`)}
+              {share !== null
+                ? meeting
+                  ? t(`Hablaste ${share}% de la junta`, `You talked ${share}% of the meeting`)
+                  : t(`Hablaste ${share}% del tiempo`, `You talked ${share}% of the time`)
+                : t(`Practicaste ${mins(s.active_ms)} min`, `You practiced ${mins(s.active_ms)} min`)}
             </span>
           </span>
           <Mascot color={C.aqua} size={84} rotate={-8} mood="smile" />
         </div>
         <div className="card surface" style={{ flex: "1 1 auto", gap: 14 }}>
-          <span className="mono muted">{t("Analizando tu sesión · ~1 a 3 min", "Analyzing your session · ~1 to 3 min")}</span>
+          <span className="mono muted">{meeting ? t("Analizando tus frases · ~1 a 3 min", "Analyzing your lines · ~1 to 3 min") : t("Analizando tu sesión · ~1 a 3 min", "Analyzing your session · ~1 to 3 min")}</span>
           {STEPS.map((label, i) => (
             <span key={label} className="row" style={{ opacity: i > step ? 0.4 : 1, justifyContent: "flex-start" }}>
               <span
@@ -142,7 +147,7 @@ export default function Summary() {
         {header(t("Ups", "Oops"))}
         <div className="card coral big">
           <span className="mono">{t("No se pudo analizar", "Couldn't analyze it")}</span>
-          <span className="h-md">{t("Tu audio sigue guardado", "Your audio is still saved")}</span>
+          <span className="h-md">{meeting ? t("Tus frases siguen guardadas", "Your lines are still saved") : t("Tu audio sigue guardado", "Your audio is still saved")}</span>
           <p>{t("Puede ser que el servicio de audio o el evaluador no respondieron. Inténtalo otra vez.", "The audio service or the evaluator may not have answered. Try again.")}</p>
         </div>
         <span className="spacer" />
@@ -162,7 +167,13 @@ export default function Summary() {
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="mono">{String(s.plan.title ?? t("Sesión", "Session"))} · {Math.max(1, Math.round(s.active_ms / 60000))} min</span>
           <span className="h-md">
-            {diagnostic && c ? t(`Tu nivel hoy: ${c.level_estimate}`, `Your level today: ${c.level_estimate}`) : share !== null ? t(`Hablaste ${share}% del tiempo`, `You talked ${share}% of the time`) : t("Sesión analizada", "Session analyzed")}
+            {diagnostic && c
+              ? t(`Tu nivel hoy: ${c.level_estimate}`, `Your level today: ${c.level_estimate}`)
+              : share !== null
+                ? meeting
+                  ? t(`Hablaste ${share}% de la junta`, `You talked ${share}% of the meeting`)
+                  : t(`Hablaste ${share}% del tiempo`, `You talked ${share}% of the time`)
+                : t("Sesión analizada", "Session analyzed")}
           </span>
         </span>
         <Mascot color={C.aqua} size={84} rotate={-8} mood="smile" />
@@ -211,7 +222,7 @@ export default function Summary() {
 
       {/* Everything else stays one tap away, so the first look is just: how did I do, and what do I fix. */}
       <details className="card surface">
-        <summary className="mono muted" style={{ cursor: "pointer" }}>{t("Ver detalles de la sesión", "See session details")}</summary>
+        <summary className="mono muted" style={{ cursor: "pointer" }}>{meeting ? t("Ver detalles de la junta", "See meeting details") : t("Ver detalles de la sesión", "See session details")}</summary>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 10 }}>
           {c && <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.summary_es}</p>}
           {d && (
@@ -248,7 +259,7 @@ export default function Summary() {
               <span className="mono muted">{t("Transcripción", "Transcript")}</span>
               {ev.turns.map((turn, i) => (
                 <p key={i} style={{ fontSize: 14, color: turn.speaker === "learner" ? C.white : C.aqua }}>
-                  <span className="mono muted" style={{ fontSize: 10 }}>{turn.speaker === "learner" ? t("Tú", "You") : t("Compañero", "Partner")} · </span>
+                  <span className="mono muted" style={{ fontSize: 10 }}>{turn.speaker === "learner" ? t("Tú", "You") : meeting ? t("Antes de ti", "Before you") : t("Compañero", "Partner")} · </span>
                   {turn.text}
                 </p>
               ))}

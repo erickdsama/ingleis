@@ -37,7 +37,14 @@ def month_start(now: datetime | None = None) -> datetime:
     return n.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+# USD per second of model voice for shadowing (text to speech); mirrors tts.PRICE_PER_SECOND.
+TTS_PRICES: dict[str, float] = {"gemini_tts": 25 * 18 / 1_000_000, "openai_tts": 0.015 / 60}
+VOICE_KINDS = ("voice_minutes", "tts_seconds")
+
+
 def _price(provider: str, kind: str, qty: float) -> float:
+    if kind == "tts_seconds":
+        return qty * TTS_PRICES.get(provider, 0.0)
     if kind == "voice_minutes":
         return qty * VOICE_PRICES.get(provider, 0.05)
     if kind in ("llm_input_tokens", "llm_output_tokens"):
@@ -70,8 +77,8 @@ def month_spend(db: Session, user_id: uuid.UUID, settings: Settings, now: dateti
         .where(UsageRecord.user_id == user_id, UsageRecord.created_at >= month_start(now))
         .group_by(UsageRecord.provider, UsageRecord.kind)
     ).all()
-    voice = sum(_price(p, k, q or 0) for p, k, q in rows if k == "voice_minutes")
-    ev = sum(_price(p, k, q or 0) for p, k, q in rows if k != "voice_minutes")
+    voice = sum(_price(p, k, q or 0) for p, k, q in rows if k in VOICE_KINDS)
+    ev = sum(_price(p, k, q or 0) for p, k, q in rows if k not in VOICE_KINDS)
     return Spend(voice=round(voice, 4), evaluation=round(ev, 4), budget=settings.monthly_budget_usd)
 
 

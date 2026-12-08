@@ -1,7 +1,7 @@
 """shadow attempts
 
 Revision ID: 48a27c1da535
-Revises: a7c41e2b9d10
+Revises: a7e3c1d9b2f4
 Create Date: 2026-12-07 19:45:48.339984
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = '48a27c1da535'
-down_revision: Union[str, Sequence[str], None] = 'a7c41e2b9d10'
+down_revision: Union[str, Sequence[str], None] = 'a7e3c1d9b2f4'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

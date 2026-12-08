@@ -26,7 +26,8 @@ from ..deps import DB, CurrentUser, api_error
 from ..models import Profile, ReviewItem, ShadowAttempt, StudyWeek, UsageRecord
 from ..pronounce import assess, word_times
 from ..session_state import now
-from ..skills import BY_KEY
+from ..i18n import tr
+from ..skills import skill_name
 from .progress import MAX_SAY_BYTES, grade
 from .sessions import EXT
 
@@ -115,7 +116,7 @@ def round_(user: CurrentUser, db: DB, item: str | None = Query(None, max_length=
     return {
         "voice": tts.provider(s),
         "focus": focus,
-        "focus_name": BY_KEY.get(focus or "", {}).get("name_es"),
+        "focus_name": skill_name(focus),
         "phrases": [i.dict() for i in items],
         "today": today_count(db, user.id),
         "due_words": due_pronunciation(db, user.id),
@@ -157,12 +158,12 @@ def _why(res: dict[str, Any]) -> str:
     parts = []
     for w in res["words"]:
         if w["status"] == "missed" and w["heard"]:
-            parts.append(f"“{w['w']}” sonó como “{w['heard']}”")
+            parts.append(tr(f"“{w['w']}” sonó como “{w['heard']}”", f"“{w['w']}” sounded like “{w['heard']}”"))
         elif w["status"] == "missed":
-            parts.append(f"“{w['w']}” no se escuchó")
+            parts.append(tr(f"“{w['w']}” no se escuchó", f"“{w['w']}” wasn't heard"))
         elif w["status"] == "unclear":
-            parts.append(f"“{w['w']}” no quedó clara")
-    return ("; ".join(parts[:3]) + ".")[:400] if parts else "Practica estas palabras."
+            parts.append(tr(f"“{w['w']}” no quedó clara", f"“{w['w']}” wasn't clear"))
+    return ("; ".join(parts[:3]) + ".")[:400] if parts else tr("Practica estas palabras.", "Practice these words.")
 
 
 @router.post("/shadowing/{phrase_id}/attempt")

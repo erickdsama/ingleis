@@ -9,7 +9,7 @@ from .. import study_plan
 from ..deps import DB, CurrentUser
 from ..models import PracticeSession, Profile, StudyWeek
 from ..shadowing import ROUND
-from ..skills import BY_KEY
+from ..skills import skill_name
 from .shadowing import due_pronunciation, today_count
 
 router = APIRouter(tags=["plan"])
@@ -43,13 +43,13 @@ def get_plan(user: CurrentUser, db: DB) -> dict[str, Any]:
         "week": {
             "index": week.index,
             "focus": week.focus,
-            "focus_name": BY_KEY.get(week.focus or "", {}).get("name_es"),
-            "slots": [{"mode": s.mode, "label": study_plan.SLOT_LABEL[s.mode], "status": s.status} for s in st.slots]
-            + [{"mode": "check", "label": study_plan.SLOT_LABEL["check"], "status": st.check.status}],
+            "focus_name": skill_name(week.focus),
+            "slots": [{"mode": s.mode, "label": study_plan.slot_label(s.mode), "status": s.status} for s in st.slots]
+            + [{"mode": "check", "label": study_plan.slot_label("check"), "status": st.check.status}],
             "done": st.done,
             "total": len(st.slots),
         },
-        "difficulty": {"value": d, "label": study_plan.DIFFICULTY_LABEL[d]},
+        "difficulty": {"value": d, "label": study_plan.difficulty_label(d)},
         "history": study_plan.weekly_numbers(db, user.id, list(reversed(all_weeks))),
         "cycle_weeks": [w.index for w in weeks],
         # A 3-minute shadowing warm-up before the day's session (phrases use the week's focus).

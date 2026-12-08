@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from statistics import mean, median, pstdev
 from typing import Any
 
+from .i18n import tr
 from .say_it import words as norm_words
 
 UNCLEAR_BELOW = 0.45  # Whisper word probability under this: heard, but not clearly
@@ -188,7 +189,7 @@ def assess(target: str, mine: dict[str, Any], model: dict[str, Any] | None = Non
     tips: list[str] = res["tips"]
     if not heard:
         res["scores"]["overall"] = 0
-        tips.append("No te escuché. Acércate al micrófono y dila completa.")
+        tips.append(tr("No te escuché. Acércate al micrófono y dila completa.", "I couldn't hear you. Get closer to the mic and say all of it."))
         return res
 
     if model:
@@ -196,7 +197,7 @@ def assess(target: str, mine: dict[str, Any], model: dict[str, Any] | None = Non
         res["scores"].update(res.pop("_scores"))
 
     if any(s == MISSED for s in status) and not tips:
-        tips.append("Las palabras en rojo no se entendieron. Tócalas para oír cómo suenan.")
+        tips.append(tr("Las palabras en rojo no se entendieron. Tócalas para oír cómo suenan.", "The words in red didn't come through. Tap them to hear how they sound."))
     sc = res["scores"]
     parts = [(sc["words"], 2)] + [(sc[k], 1) for k in ("rhythm", "intonation") if sc[k] is not None]
     sc["overall"] = round(sum(v * w for v, w in parts) / sum(w for _, w in parts))
@@ -231,12 +232,12 @@ def _compare_with_model(t, heard, match, mine, model, tips) -> dict[str, Any]:
         flow = max(0.0, 1 - 0.25 * len(breaks))
         scores["rhythm"] = round(100 * (0.45 * timing + 0.35 * pace + 0.2 * flow))
         if ratio > 1.35:
-            tips.append(f"Vas {ratio:.1f} veces más lento que el modelo. Júntala más: dila de corrido, sin pausas.")
+            tips.append(tr(f"Vas {ratio:.1f} veces más lento que el modelo. Júntala más: dila de corrido, sin pausas.", f"You're {ratio:.1f}x slower than the model. Link it up: say it in one go, no pauses."))
         elif ratio < 0.7:
-            tips.append("Vas más rápido que el modelo. Bájale un poco y marca las palabras importantes.")
+            tips.append(tr("Vas más rápido que el modelo. Bájale un poco y marca las palabras importantes.", "You're faster than the model. Slow down a bit and stress the key words."))
         if breaks:
             k = both[breaks[0]]
-            tips.append(f"Te detuviste después de “{t[k]}”. En inglés esa parte va pegada.")
+            tips.append(tr(f"Te detuviste después de “{t[k]}”. En inglés esa parte va pegada.", f"You stopped after “{t[k]}”. In English that part flows together."))
 
         mp, rp = word_pitch(mine, mt), word_pitch(model, rt)
         pairs = [(a, b) for a, b in zip(mp, rp) if a is not None and b is not None]
@@ -248,11 +249,11 @@ def _compare_with_model(t, heard, match, mine, model, tips) -> dict[str, Any]:
             flat = ref_range > 1.0 and my_range < 0.5 * ref_range
             if flat:
                 inton *= 0.85
-                tips.append("Tu voz suena plana. Sube y baja como el modelo: más arriba en la palabra importante.")
+                tips.append(tr("Tu voz suena plana. Sube y baja como el modelo: más arriba en la palabra importante.", "Your voice sounds flat. Go up and down like the model: higher on the key word."))
             ms, rs = ending_slope(mine, mt[-1].end), ending_slope(model, rt[-1].end)
             if ms is not None and rs is not None and abs(rs) > 1.0 and (ms > 0) != (rs > 0):
                 inton *= 0.85
-                tips.append("El final va " + ("hacia arriba" if rs > 0 else "hacia abajo") + " en el modelo. Imítalo.")
+                tips.append(tr("El final va " + ("hacia arriba" if rs > 0 else "hacia abajo") + " en el modelo. Imítalo.", "The model's ending goes " + ("up" if rs > 0 else "down") + ". Copy it."))
             scores["intonation"] = round(inton)
     out["_scores"] = scores
     return out

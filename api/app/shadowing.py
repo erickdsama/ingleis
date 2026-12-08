@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .i18n import current, tr
 from .models import Profile, ReviewItem, ShadowAttempt
 from .session_state import now
 
@@ -116,6 +117,11 @@ class Item:
         }
 
 
+def _note(p: Phrase) -> str:
+    """Pronunciation hints are written for Spanish speakers; the English interface skips them."""
+    return p.note_es if current() == "es" else ""
+
+
 def _fits(level: str | None, p: Phrase) -> bool:
     lv = LEVEL_ORDER.get((level or "B1")[:2], 2)
     return LEVEL_ORDER[p.level] <= lv + 1  # a little above the learner's level, never far
@@ -124,7 +130,7 @@ def _fits(level: str | None, p: Phrase) -> bool:
 def pron_item(it: ReviewItem) -> Item:
     return Item(
         id=f"r-{it.id}", text=it.better, source="pronunciation", review_id=str(it.id),
-        why_es=f"Repaso: “{it.said}” no se entendió la última vez", words=[w for w in it.said.split(", ") if w],
+        why_es=tr(f"Repaso: “{it.said}” no se entendió la última vez", f"Review: “{it.said}” wasn't clear last time"), words=[w for w in it.said.split(", ") if w],
     )
 
 
@@ -132,7 +138,7 @@ def resolve(db: Session, user_id: uuid.UUID, phrase_id: str) -> Item | None:
     """A phrase id back to its text, only if it's one this learner may practice."""
     if phrase_id in BY_ID:
         p = BY_ID[phrase_id]
-        return Item(p.id, p.text, "goal", note_es=p.note_es)
+        return Item(p.id, p.text, "goal", note_es=_note(p))
     if phrase_id.startswith("r-"):
         try:
             rid = uuid.UUID(phrase_id[2:])
@@ -181,7 +187,7 @@ def pick(db: Session, profile: Profile, focus: str | None = None, only: str | No
 
     if focus:
         for p in [p for p in bank if focus in p.skills][:2]:
-            add(Item(p.id, p.text, "focus", why_es="Usa el tema de tu semana", note_es=p.note_es))
+            add(Item(p.id, p.text, "focus", why_es=tr("Usa el tema de tu semana", "Uses your week's focus"), note_es=_note(p)))
 
     mine = db.scalars(
         select(ReviewItem)
@@ -191,12 +197,12 @@ def pick(db: Session, profile: Profile, focus: str | None = None, only: str | No
     ).all()
     mine = [m for m in mine if 4 <= len(m.better.split()) <= MAX_WORDS and f"r-{m.id}" not in recent]
     for m in mine[:1]:
-        add(Item(f"r-{m.id}", m.better, "yours", why_es="Tu frase corregida de una plática", review_id=str(m.id)))
+        add(Item(f"r-{m.id}", m.better, "yours", why_es=tr("Tu frase corregida de una plática", "Your corrected sentence from a talk"), review_id=str(m.id)))
 
     for p in [p for p in bank if goal in p.goals] + [p for p in bank if goal not in p.goals]:
-        add(Item(p.id, p.text, "goal", note_es=p.note_es))
+        add(Item(p.id, p.text, "goal", note_es=_note(p)))
     # Everything practiced recently? Fall back to the full bank.
     if len(out) < n:
         for p in BANK:
-            add(Item(p.id, p.text, "goal", note_es=p.note_es))
+            add(Item(p.id, p.text, "goal", note_es=_note(p)))
     return out

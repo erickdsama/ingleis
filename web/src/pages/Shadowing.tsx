@@ -3,17 +3,19 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, type ShadowResult, type ShadowRound, type ShadowWord } from "../api/client";
 import { BottomNav, C, Cta, Icon, Mascot, TopTitle } from "../components/ui";
 import { Clip } from "../lib/clip";
+import { t } from "../lib/i18n";
 import { ModelVoice } from "../lib/modelVoice";
 import "../skills.css";
 
 type Mic = "idle" | "recording" | "checking" | "error";
 
-const SOURCE: Record<string, string> = {
-  pronunciation: "Repaso de pronunciación",
-  focus: "Tema de tu semana",
-  yours: "Tu frase corregida",
-  goal: "Frase para tu meta",
-};
+const source = (k: string) =>
+  ({
+    pronunciation: t("Repaso de pronunciación", "Pronunciation review"),
+    focus: t("Tema de tu semana", "Your week's focus"),
+    yours: t("Tu frase corregida", "Your corrected sentence"),
+    goal: t("Frase para tu meta", "A phrase for your goal"),
+  })[k] ?? "";
 const WORD_COLOR: Record<ShadowWord["status"], string | undefined> = { good: undefined, unclear: "#8a5a00", missed: "#c4473a" };
 
 function Meter({ label, value }: { label: string; value: number | null }) {
@@ -139,7 +141,7 @@ export default function Shadowing() {
     return (
       <main className="screen">
         <TopTitle title="Shadowing" />
-        <p className="lead">No pude cargar las frases. Intenta en un momento.</p>
+        <p className="lead">{t("No pude cargar las frases. Intenta en un momento.", "Couldn't load the phrases. Try again in a moment.")}</p>
         <span className="spacer" />
         <BottomNav />
       </main>
@@ -152,15 +154,15 @@ export default function Shadowing() {
         <TopTitle title="Shadowing" />
         <div className="card aqua" style={{ borderRadius: 30, padding: 22, gap: 10, flexDirection: "row", alignItems: "flex-end" }}>
           <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="mono">Ronda terminada · {scores.length} frases</span>
+            <span className="mono">{t("Ronda terminada", "Round done")} · {scores.length} {t("frases", "phrases")}</span>
             <span className="big-num">{avg}</span>
-            <span style={{ fontSize: 15 }}>{avg >= 75 ? "Sonaste muy cerca del modelo." : "Cada ronda te acerca. Repite las que costaron."}</span>
+            <span style={{ fontSize: 15 }}>{avg >= 75 ? t("Sonaste muy cerca del modelo.", "You sounded very close to the model.") : t("Cada ronda te acerca. Repite las que costaron.", "Every round gets you closer. Repeat the hard ones.")}</span>
           </span>
           <Mascot color={C.periwinkle} size={76} mood={avg >= 75 ? "wow" : "smile"} />
         </div>
         {weak.length > 0 && (
           <div className="card surface" style={{ gap: 10 }}>
-            <span className="mono" style={{ color: C.mustard }}>Palabras a cuidar · van a tu repaso</span>
+            <span className="mono" style={{ color: C.mustard }}>{t("Palabras a cuidar · van a tu repaso", "Words to watch · added to your review")}</span>
             <span style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {weak.slice(0, 8).map((w) => (
                 <span key={w} className="tag">{w}</span>
@@ -169,8 +171,8 @@ export default function Shadowing() {
           </div>
         )}
         <span className="spacer" />
-        <Cta tone="coral" icon="arrow" onClick={() => nav("/")}>Ahora tu sesión de hoy</Cta>
-        <Cta tone="dark" icon={null} onClick={load}>Otra ronda</Cta>
+        <Cta tone="coral" icon="arrow" onClick={() => nav("/")}>{t("Ahora tu sesión de hoy", "Now today's session")}</Cta>
+        <Cta tone="dark" icon={null} onClick={load}>{t("Otra ronda", "Another round")}</Cta>
         <BottomNav />
       </main>
     );
@@ -187,8 +189,8 @@ export default function Shadowing() {
       </div>
       <div className="card aqua shadow-card">
         <span className="row between">
-          <span className="mono">{SOURCE[phrase.source]}{phrase.source === "focus" && round.focus_name ? ` · ${round.focus_name}` : ""}</span>
-          {round.voice === "browser" && <span className="mono" style={{ opacity: 0.6 }}>Voz del navegador</span>}
+          <span className="mono">{source(phrase.source)}{phrase.source === "focus" && round.focus_name ? ` · ${round.focus_name}` : ""}</span>
+          {round.voice === "browser" && <span className="mono" style={{ opacity: 0.6 }}>{t("Voz del navegador", "Browser voice")}</span>}
         </span>
         <p className="shadow-text">
           {(res?.words ?? phrase.text.split(" ").map((w) => ({ w, status: "good" as const, heard: null, prob: null }))).map((w, k) => {
@@ -200,7 +202,7 @@ export default function Shadowing() {
                 className={`shadow-word ${res ? w.status : ""}${watch ? " watch" : ""}`}
                 style={{ color: res ? WORD_COLOR[w.status] : undefined }}
                 onClick={() => void voice.current?.playWord(w.w, times?.[k] ?? null)}
-                title={w.heard ? `Sonó como “${w.heard}”` : "Oír esta palabra"}
+                title={w.heard ? t(`Sonó como “${w.heard}”`, `Sounded like “${w.heard}”`) : t("Oír esta palabra", "Hear this word")}
               >
                 {w.w}
               </button>
@@ -211,56 +213,56 @@ export default function Shadowing() {
           <>
             {res.words.some((w) => w.status === "missed" && w.heard) && (
               <span className="shadow-heard">
-                {res.words.filter((w) => w.status === "missed" && w.heard).slice(0, 2).map((w) => `“${w.w}” sonó como “${w.heard}”`).join(" · ")}
+                {res.words.filter((w) => w.status === "missed" && w.heard).slice(0, 2).map((w) => t(`“${w.w}” sonó como “${w.heard}”`, `“${w.w}” sounded like “${w.heard}”`)).join(" · ")}
               </span>
             )}
             <span className="shadow-meters">
-              <Meter label="Palabras" value={res.scores.words} />
-              <Meter label="Ritmo" value={res.scores.rhythm} />
-              <Meter label="Entonación" value={res.scores.intonation} />
+              <Meter label={t("Palabras", "Words")} value={res.scores.words} />
+              <Meter label={t("Ritmo", "Rhythm")} value={res.scores.rhythm} />
+              <Meter label={t("Entonación", "Intonation")} value={res.scores.intonation} />
             </span>
             {res.tips[0] && <span style={{ fontSize: 14, lineHeight: 1.35 }}>{res.tips[0]}</span>}
           </>
         ) : (
           <>
             <span style={{ fontSize: 14, lineHeight: 1.35, opacity: 0.8 }}>
-              {phrase.note_es || phrase.why_es || "Escucha, y repítela igual: mismas pausas, misma música."} {phrase.words.length > 0 && <b>Cuida: {phrase.words.join(", ")}.</b>}
+              {phrase.note_es || phrase.why_es || t("Escucha, y repítela igual: mismas pausas, misma música.", "Listen, then say it the same way: same pauses, same melody.")} {phrase.words.length > 0 && <b>{t("Cuida", "Watch")}: {phrase.words.join(", ")}.</b>}
             </span>
             <span className="shadow-how">
-              <span><b>1</b> Escucha el modelo (o lento)</span>
-              <span><b>2</b> Repítela igual, sin pausas de más</span>
-              <span><b>3</b> Toca una palabra para oírla sola</span>
+              <span><b>1</b> {t("Escucha el modelo (o lento)", "Listen to the model (or slow)")}</span>
+              <span><b>2</b> {t("Repítela igual, sin pausas de más", "Say it the same way, no extra pauses")}</span>
+              <span><b>3</b> {t("Toca una palabra para oírla sola", "Tap a word to hear it alone")}</span>
             </span>
           </>
         )}
         <span className="spacer" />
         <span className="row between" style={{ alignItems: "flex-end" }}>
           <span className="shadow-plays">
-            <button type="button" className={`shadow-play${playing === "model" ? " on" : ""}`} onClick={() => void listen("model")} aria-label="Escuchar el modelo">
-              <Icon name="play" size={16} /> Modelo
+            <button type="button" className={`shadow-play${playing === "model" ? " on" : ""}`} onClick={() => void listen("model")} aria-label={t("Escuchar el modelo", "Play the model")}>
+              <Icon name="play" size={16} /> {t("Modelo", "Model")}
             </button>
-            <button type="button" className={`shadow-play light${playing === "slow" ? " on" : ""}`} onClick={() => void listen("slow")} aria-label="Escuchar lento">
-              Lento
+            <button type="button" className={`shadow-play light${playing === "slow" ? " on" : ""}`} onClick={() => void listen("slow")} aria-label={t("Escuchar lento", "Play slowly")}>
+              {t("Lento", "Slow")}
             </button>
             {mine && (
-              <button type="button" className={`shadow-play light${playing === "mine" ? " on" : ""}`} onClick={() => void playMine()} aria-label="Escuchar mi voz">
-                Tú
+              <button type="button" className={`shadow-play light${playing === "mine" ? " on" : ""}`} onClick={() => void playMine()} aria-label={t("Escuchar mi voz", "Play my voice")}>
+                {t("Tú", "You")}
               </button>
             )}
           </span>
           <Mascot color={C.periwinkle} size={52} rotate={-6} mood={res ? (res.scores.overall >= 75 ? "wow" : "calm") : mic === "recording" ? "oh" : "smile"} />
         </span>
       </div>
-      {mic === "error" && <span style={{ fontSize: 14 }}>No pude escucharte. Revisa el micrófono e intenta otra vez.</span>}
+      {mic === "error" && <span style={{ fontSize: 14 }}>{t("No pude escucharte. Revisa el micrófono e intenta otra vez.", "I couldn't hear you. Check the microphone and try again.")}</span>}
       {res ? (
         <div className="cta-row">
-          <Cta tone="dark" icon={null} onClick={() => void toggle()}>Otra vez</Cta>
-          <Cta icon="arrow" onClick={next}>{i + 1 === total ? "Terminar" : "Siguiente"}</Cta>
+          <Cta tone="dark" icon={null} onClick={() => void toggle()}>{t("Otra vez", "Again")}</Cta>
+          <Cta icon="arrow" onClick={next}>{i + 1 === total ? t("Terminar", "Finish") : t("Siguiente", "Next")}</Cta>
         </div>
       ) : (
         <button className={`say-mic${mic === "recording" ? " on" : ""}`} style={{ height: 60, alignSelf: "stretch", background: C.white, color: C.bg, fontSize: 16 }} disabled={mic === "checking"} onClick={() => void toggle()}>
           <span className="say-mic-icon"><Icon name="mic" size={20} stroke={2.2} /></span>
-          <span>{mic === "recording" ? "Escuchando… toca al acabar" : mic === "checking" ? "Comparando con el modelo…" : "Toca y repítela igual"}</span>
+          <span>{mic === "recording" ? t("Escuchando… toca al acabar", "Listening… tap when done") : mic === "checking" ? t("Comparando con el modelo…", "Comparing with the model…") : t("Toca y repítela igual", "Tap and say it the same way")}</span>
         </button>
       )}
       <BottomNav />

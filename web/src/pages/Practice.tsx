@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type NewsItem, type PracticeSession, type Skill } from "../api/client";
 import { BottomNav, Cta, Mascot, Tag, TopTitle, C } from "../components/ui";
 import { t } from "../lib/i18n";
@@ -49,7 +49,7 @@ export default function Practice() {
     if (open !== "news" || news) return;
     api<NewsItem[]>("/v1/news")
       .then((n) => {
-        setNews(n.slice(0, 2));
+        setNews(n.slice(0, 3));
         setPick((p) => p ?? n[0]?.id ?? null);
       })
       .catch(() => setNews([]));
@@ -149,6 +149,9 @@ export default function Practice() {
                           <span className="mono" style={{ fontSize: 10, opacity: 0.7 }}>{n.domain}</span>
                         </button>
                       ))}
+                      {news !== null && (
+                        <Link to="/perfil/noticias" className="mono" style={{ fontSize: 11, opacity: 0.8, color: "inherit" }}>{t("Elegir tus fuentes →", "Choose your sources →")}</Link>
+                      )}
                     </span>
                   )}
                   {d.chips && (

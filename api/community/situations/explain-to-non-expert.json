@@ -1,0 +1,10 @@
+{
+  "ingleis": "ingleis.situation/1",
+  "title": "Explain your work to a non-expert",
+  "who_es": "Alguien de ventas · sin contexto técnico",
+  "minutes": 10,
+  "scenario": "You work in sales and know nothing about the job of the {role}. Ask them to explain what they are working on and why it matters to customers. Say when something is too technical and ask for an example.",
+  "skills": [
+    "structure"
+  ]
+}

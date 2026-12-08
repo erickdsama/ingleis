@@ -14,7 +14,7 @@ from ..deps import DB, CurrentUser, api_error, get_owned
 from ..budget import month_spend
 from ..models import AudioChunk, Evaluation, PersonalScenario, PracticeSession, Profile, SessionEvent, UsageRecord
 from ..prompts import SESSION_PROMPT_VERSION, session_prompt
-from .. import personal, study_plan
+from .. import personal, shared_situations, study_plan
 from ..scenarios import custom_situation, plan_for
 from .news import news_plan
 from ..schemas import SessionIn, SessionOut
@@ -62,13 +62,17 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         body.plan.pop(k, None)
     if mode == "news":
         # Headline comes from our own table; with no news available it becomes a free talk.
-        plan = news_plan(db, user, interests, body.plan.get("news_id"))
+        plan = news_plan(db, profile, interests, body.plan.get("news_id"))
         if plan is None:
             mode, plan = "free", plan_for("free", role=role, interests=interests)
     elif mode == "situation" and set(body.plan) == {"situation"} and str(body.plan["situation"]).startswith("personal:"):
         ps = _personal(db, user, str(body.plan["situation"]).removeprefix("personal:"))
-        plan = personal.plan_from(ps)
+        plan = shared_situations.saved_plan(ps, role) if ps.model in shared_situations.SAVED_KINDS else personal.plan_from(ps)
         ps.used_at = now()
+    elif mode == "situation" and set(body.plan) == {"situation"} and str(body.plan["situation"]).startswith("community:"):
+        plan = shared_situations.community_plan(str(body.plan["situation"]).removeprefix("community:"), role)
+        if plan is None:
+            raise api_error(404, "not_found", "Template not found")
     elif mode == "situation" and set(body.plan) == {"situation"}:
         plan = plan_for(mode, role=role, interests=interests, situation=str(body.plan["situation"]))
     elif mode == "situation" and set(body.plan) == {"custom"}:
@@ -84,7 +88,7 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         if mode == "situation" and plan.get("personal_id"):
             # Today's suggestion: rebuild from our row so the scene can't be edited client-side.
             ps = _personal(db, user, str(plan["personal_id"]))
-            plan = personal.plan_from(ps)
+            plan = shared_situations.saved_plan(ps, role) if ps.model in shared_situations.SAVED_KINDS else personal.plan_from(ps)
             ps.used_at = now()
     if profile and week_id:
         plan = study_plan.decorate(db, profile, plan, mode=mode, week_id=str(week_id), slot=slot if isinstance(slot, int) else None)

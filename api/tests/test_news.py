@@ -25,6 +25,7 @@ def fake_fetch(calls):
 def fake_sources(monkeypatch):
     calls: list[str] = []
     monkeypatch.setattr(news, "default_fetchers", lambda t: [("gdelt", fake_fetch(calls))])
+    monkeypatch.setattr(news.feeds_mod, "fetch_items", lambda url: [])  # default feeds: empty, offline
     return calls
 
 
@@ -58,6 +59,7 @@ def test_news_source_down(api, auth, monkeypatch):
         raise RuntimeError("blocked")
 
     monkeypatch.setattr(news, "default_fetchers", lambda t: [("gdelt", boom)])
+    monkeypatch.setattr(news.feeds_mod, "fetch_items", boom)
     assert api.get("/v1/news", headers=auth).json() == []
     # A news session without headlines falls back to a free talk instead of failing.
     s = api.post("/v1/sessions", json={"mode": "news"}, headers=auth).json()

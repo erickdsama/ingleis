@@ -9,7 +9,7 @@ the month's budget is used up."""
 
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from . import keys
@@ -24,6 +24,8 @@ STALE_AFTER = timedelta(days=3)
 REFRESH_AFTER_EVAL = timedelta(hours=6)
 PENDING_FOR = timedelta(minutes=15)
 KEEP_UNUSED = 10
+# Rows saved or imported by the learner (shared_situations.py) share the table but aren't Claude's.
+_WRITTEN = or_(PersonalScenario.model.is_(None), PersonalScenario.model.notin_(("mine", "import")))
 
 
 def fresh(db: Session, user: User, limit: int = BATCH) -> list[PersonalScenario]:
@@ -31,7 +33,7 @@ def fresh(db: Session, user: User, limit: int = BATCH) -> list[PersonalScenario]
     return list(
         db.scalars(
             select(PersonalScenario)
-            .where(PersonalScenario.user_id == user.id, PersonalScenario.used_at.is_(None))
+            .where(PersonalScenario.user_id == user.id, PersonalScenario.used_at.is_(None), _WRITTEN)
             .order_by(PersonalScenario.created_at.desc())
             .limit(limit)
         )
@@ -47,9 +49,9 @@ def maybe_request(db: Session, user: User) -> bool:
     req = db.get(ScenarioRequest, user.id)
     if req and t - req.requested_at < PENDING_FOR:
         return False
-    latest = db.scalar(select(func.max(PersonalScenario.created_at)).where(PersonalScenario.user_id == user.id))
+    latest = db.scalar(select(func.max(PersonalScenario.created_at)).where(PersonalScenario.user_id == user.id, _WRITTEN))
     unused = db.scalar(
-        select(func.count()).select_from(PersonalScenario).where(PersonalScenario.user_id == user.id, PersonalScenario.used_at.is_(None))
+        select(func.count()).select_from(PersonalScenario).where(PersonalScenario.user_id == user.id, PersonalScenario.used_at.is_(None), _WRITTEN)
     ) or 0
     if latest is not None and unused >= 2:
         last_eval = db.scalar(select(func.max(Evaluation.updated_at)).where(Evaluation.user_id == user.id, Evaluation.status == "done"))

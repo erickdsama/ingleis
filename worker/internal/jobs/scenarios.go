@@ -211,14 +211,18 @@ func (w *PlanScenariosWorker) Work(ctx context.Context, job *river.Job[PlanScena
 				return err
 			}
 		}
-		// Keep the newest unused ones; older suggestions just go away.
+		// Keep the newest unused ones; older suggestions just go away. Templates the learner
+		// saved or imported (model "mine" / "import") share the table and are never trimmed.
 		_, err := tx.Exec(ctx, `
-			DELETE FROM personal_scenarios WHERE user_id = $1 AND used_at IS NULL AND id NOT IN (
-				SELECT id FROM personal_scenarios WHERE user_id = $1 AND used_at IS NULL ORDER BY created_at DESC LIMIT $2)`,
+			DELETE FROM personal_scenarios WHERE user_id = $1 AND used_at IS NULL `+written+` AND id NOT IN (
+				SELECT id FROM personal_scenarios WHERE user_id = $1 AND used_at IS NULL `+written+` ORDER BY created_at DESC LIMIT $2)`,
 			uid, keepUnusedScenario)
 		return err
 	})
 }
+
+// written matches the rows Claude wrote, leaving out the learner's saved and imported templates.
+const written = `AND (model IS NULL OR model NOT IN ('mine', 'import'))`
 
 func (w *PlanScenariosWorker) load(ctx context.Context, uid string) (learnerCtx, error) {
 	var l learnerCtx

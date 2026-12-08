@@ -4,6 +4,8 @@ Sources (both free, no key):
 - GDELT DOC 2.0 API (artlist mode), one English query per interest, mildly negative tone and worse
   filtered out so practice isn't about tragedies.
 - Hacker News top stories, only for the "technology" interest.
+- RSS/Atom feeds each learner picks (feeds.py). They come first; the general news above can be
+  turned off per learner.
 
 We store headline + domain + link only. The tutor knows only the headline and is told not to invent
 details, so no article text is ever copied. Topics are fetched lazily when someone asks for news and
@@ -16,6 +18,7 @@ import logging
 import re
 import threading
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Iterable
 from urllib.parse import urlparse
 
@@ -24,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from . import feeds as feeds_mod
 from .models import NewsFetch, NewsItem
 
 log = logging.getLogger(__name__)
@@ -35,6 +39,8 @@ HN_ITEM = "https://hacker-news.firebaseio.com/v0/item/{id}.json"
 REFRESH = timedelta(hours=3)
 RETRY_AFTER_FAILURE = timedelta(minutes=30)
 MAX_AGE = timedelta(hours=48)
+# The learner chose these sources; a blog that posts weekly is still worth talking about.
+FEED_MAX_AGE = timedelta(days=5)
 PER_TOPIC = 3
 
 # Keywords per interest id (catalog.INTERESTS). GDELT OR blocks can't nest; keep them flat.
@@ -127,11 +133,22 @@ def _key(title: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", title.lower())[:60]
 
 
-def select_items(raw: Iterable[dict], limit: int) -> list[dict]:
+def clean_feed_title(t: str) -> str | None:
+    """Feed titles are written by the site: keep them as they are (no suffix trimming), only skip
+    unusable ones."""
+    t = _WS.sub(" ", (t or "").replace("<", "").replace(">", "")).strip()
+    if not (15 <= len(t) <= 200) or t.isupper():
+        return None
+    if sum(ch.isascii() for ch in t) < len(t) * 0.9:
+        return None
+    return t
+
+
+def select_items(raw: Iterable[dict], limit: int, *, feed: bool = False) -> list[dict]:
     seen: set[str] = set()
     out = []
     for a in raw:
-        title = clean_title(a.get("title", ""))
+        title = (clean_feed_title if feed else clean_title)(a.get("title", ""))
         url = a.get("url") or ""
         if not title or not url.startswith("http"):
             continue
@@ -145,23 +162,31 @@ def select_items(raw: Iterable[dict], limit: int) -> list[dict]:
     return out
 
 
-def refresh_topic(db: Session, topic: str, fetchers: list[tuple[str, Fetcher]], now: datetime) -> None:
-    ok = False
+def _fetch_topic(topic: str, fetchers: list[tuple[str, Fetcher]]) -> list[tuple[str, list[dict]]]:
+    """Runs off the request's DB session (in a thread). Sources that fail are left out."""
+    got = []
     for source, fetch in fetchers:
         try:
-            items = select_items(fetch(topic), PER_TOPIC * 2)
-        except Exception as e:  # network, JSON, rate limit: news is optional, never fail the request
+            got.append((source, select_items(fetch(topic), PER_TOPIC * 2, feed=source == "rss")))
+        except Exception as e:  # network, XML, rate limit: news is optional, never fail the request
             log.warning("news fetch failed: %s %s: %s", source, topic, e)
-            continue
-        ok = True
+    return got
+
+
+def store_items(db: Session, topic: str, got: list[tuple[str, list[dict]]], now: datetime) -> None:
+    for source, items in got:
         for it in items:
             db.execute(
                 insert(NewsItem)
-                .values(source=source, topic=topic, title=it["title"], url=it["url"], domain=it["domain"][:255], published_at=it["published_at"])
+                .values(source=source, topic=topic, title=it["title"], url=it["url"], domain=(it["domain"] or "")[:255], published_at=it["published_at"])
                 .on_conflict_do_nothing(index_elements=["url"])
             )
-    db.merge(NewsFetch(topic=topic, fetched_at=now, ok=ok))
+    db.merge(NewsFetch(topic=topic, fetched_at=now, ok=bool(got)))
     db.commit()
+
+
+def refresh_topic(db: Session, topic: str, fetchers: list[tuple[str, Fetcher]], now: datetime) -> None:
+    store_items(db, topic, _fetch_topic(topic, fetchers), now)
 
 
 def default_fetchers(topic: str) -> list[tuple[str, Fetcher]]:
@@ -171,38 +196,89 @@ def default_fetchers(topic: str) -> list[tuple[str, Fetcher]]:
     return f
 
 
+def _stale(db: Session, topic: str, now: datetime) -> bool:
+    f = db.get(NewsFetch, topic)
+    wait = REFRESH if (f and f.ok) else RETRY_AFTER_FAILURE
+    return f is None or now - f.fetched_at > wait
+
+
+def _round_robin(per: list[list[NewsItem]]) -> list[NewsItem]:
+    out: list[NewsItem] = []
+    for i in range(max((len(p) for p in per), default=0)):
+        level = [p[i] for p in per if i < len(p)]
+        out += sorted(level, key=lambda n: n.published_at, reverse=True)
+    return out
+
+
 def headlines_for(
     db: Session,
     interests: list[str],
     *,
+    feeds: list[str] | None = None,
+    general: bool = True,
     limit: int = 6,
     fetchers_for: Callable[[str], list[tuple[str, Fetcher]]] | None = None,
+    feed_fetcher: Callable[[str], list[dict]] | None = None,
     now: datetime | None = None,
 ) -> list[NewsItem]:
-    """Fresh headlines for these interests, refreshing stale topics first. Round-robin across topics
-    so one busy topic doesn't fill the list."""
+    """Fresh headlines: first from the learner's own feeds, then general news for their interests
+    (unless they turned it off and their feeds have something). Stale sources are refreshed first,
+    feeds in parallel; round-robin so one busy source doesn't fill the list."""
     now = now or datetime.now(timezone.utc)
     fetchers_for = fetchers_for or default_fetchers
+    feed_fetcher = feed_fetcher or feeds_mod.fetch_items
+    feed_topics = {feeds_mod.topic_for(u): u for u in dict.fromkeys(feeds or [])}
     topics = [t for t in interests if t in QUERIES] or ["technology", "business"]
-    with _lock:  # one fetch at a time: GDELT asks for gentle request rates
-        for t in topics:
-            f = db.get(NewsFetch, t)
-            wait = REFRESH if (f and f.ok) else RETRY_AFTER_FAILURE
-            if f is None or now - f.fetched_at > wait:
-                refresh_topic(db, t, fetchers_for(t), now)
-    per: dict[str, list[NewsItem]] = {}
-    for t in topics:
-        per[t] = list(
-            db.scalars(
+
+    def general_items() -> list[NewsItem]:
+        per = [
+            list(db.scalars(
                 select(NewsItem)
                 .where(NewsItem.topic == t, NewsItem.published_at > now - MAX_AGE)
                 .order_by(NewsItem.published_at.desc())
                 .limit(PER_TOPIC)
-            )
+            ))
+            for t in topics
+        ]
+        return _round_robin(per)
+
+    def refresh(jobs: list[tuple[str, list[tuple[str, Fetcher]]]], general_topics: list[str]) -> None:
+        if not jobs and not general_topics:
+            return
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(_fetch_topic, t, f) for t, f in jobs]
+            # General topics stay sequential within one job (GDELT rate limits).
+            gen = pool.submit(lambda: [(t, _fetch_topic(t, fetchers_for(t))) for t in general_topics])
+            for (t, _), fut in zip(jobs, futures):
+                store_items(db, t, fut.result(), now)
+            for t, got in gen.result():
+                store_items(db, t, got, now)
+
+    def feed_items() -> list[NewsItem]:
+        return _round_robin([
+            list(db.scalars(
+                select(NewsItem)
+                .where(NewsItem.topic == t, NewsItem.published_at > now - FEED_MAX_AGE)
+                .order_by(NewsItem.published_at.desc())
+                .limit(PER_TOPIC)
+            ))
+            for t in feed_topics
+        ])
+
+    with _lock:  # one refresh at a time: GDELT asks for gentle request rates
+        refresh(
+            [(t, [("rss", lambda _t, u=u: feed_fetcher(u))]) for t, u in feed_topics.items() if _stale(db, t, now)],
+            [t for t in topics if (general or not feed_topics) and _stale(db, t, now)],
         )
-    out: list[NewsItem] = []
-    for i in range(PER_TOPIC):
-        for t in topics:
-            if i < len(per[t]):
-                out.append(per[t][i])
-    return out[:limit]
+        mine = feed_items()
+        if not general and feed_topics and not mine:  # their feeds have nothing: don't leave it empty
+            refresh([], [t for t in topics if _stale(db, t, now)])
+    out = mine + (general_items() if general or not mine else [])
+    seen: set[str] = set()
+    uniq = []
+    for n in out:
+        k = _key(n.title)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(n)
+    return uniq[:limit]

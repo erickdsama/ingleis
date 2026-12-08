@@ -29,6 +29,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    /** The server's human message, when it sent one (already in the learner's language). */
+    public detail = "",
   ) {
     super(code);
   }
@@ -68,13 +70,15 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   if (r.status === 204) return undefined as T;
   if (!r.ok) {
     let code = `http_${r.status}`;
+    let detail = "";
     try {
       const j = await r.json();
       code = j?.detail?.code ?? code;
+      detail = typeof j?.detail?.message === "string" ? j.detail.message : "";
     } catch {
       /* not json */
     }
-    throw new ApiError(r.status, code);
+    throw new ApiError(r.status, code, detail);
   }
   return r.json() as Promise<T>;
 }
@@ -342,6 +346,16 @@ export type NewsItem = {
   domain: string;
   source: string;
   published_at: string;
+};
+
+export type NewsFeed = { url: string; title: string; site: string };
+
+export type NewsSources = {
+  general: boolean;
+  custom: boolean;
+  max_feeds: number;
+  feeds: NewsFeed[];
+  suggested: NewsFeed[];
 };
 
 export type Usage = {

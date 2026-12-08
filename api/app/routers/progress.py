@@ -18,7 +18,7 @@ from .. import i18n
 from ..deps import DB, CurrentUser, api_error, get_owned
 from ..say_it import compare, words
 from .sessions import EXT
-from ..models import AudioChunk, Evaluation, PracticeSession, ReviewItem, Skill, SkillScore
+from ..models import AudioChunk, Evaluation, Meeting, PracticeSession, ReviewItem, Skill, SkillScore
 from ..session_state import now
 from .sessions import start_evaluation
 
@@ -120,6 +120,9 @@ def evaluate_session(session_id: uuid.UUID, user: CurrentUser, db: DB):
     s = get_owned(db, PracticeSession, session_id, user, "Session")
     if s.status not in ("finished", "failed"):
         raise api_error(409, "not_evaluable", f"Session is {s.status}")
+    if s.mode == "meeting" and (m := db.get(Meeting, s.id)) is not None and m.chosen is None:
+        # Failed before the learner picked a voice: that retry is POST /meetings/{id}/retry.
+        raise api_error(409, "not_evaluable", "Pick your voice first")
     start_evaluation(db, s)
     db.commit()
     return get_evaluation(session_id, user, db)
@@ -194,15 +197,12 @@ class ReviewIn(BaseModel):
     result: Literal["again", "good"]
 
 
-@router.post("/review/{item_id}", response_model=ReviewItemOut)
-def review_item(item_id: uuid.UUID, body: ReviewIn, user: CurrentUser, db: DB):
-    it = get_owned(db, ReviewItem, item_id, user, "Review item")
-    if it.status != "active":
-        raise api_error(409, "not_active", "This card is not in the deck")
+def grade(it: ReviewItem, result: str) -> None:
+    """Spaced repetition step: "again" comes back in minutes, "good" waits longer each time."""
     at = now()
     it.reps += 1
     it.last_reviewed_at = at
-    if body.result == "again":
+    if result == "again":
         it.step = 0
         it.lapses += 1
         it.due_at = at + timedelta(minutes=AGAIN_MINUTES)
@@ -212,6 +212,14 @@ def review_item(item_id: uuid.UUID, body: ReviewIn, user: CurrentUser, db: DB):
         else:
             it.due_at = at + timedelta(days=INTERVALS_DAYS[it.step])
             it.step += 1
+
+
+@router.post("/review/{item_id}", response_model=ReviewItemOut)
+def review_item(item_id: uuid.UUID, body: ReviewIn, user: CurrentUser, db: DB):
+    it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    if it.status != "active":
+        raise api_error(409, "not_active", "This card is not in the deck")
+    grade(it, body.result)
     db.commit()
     return _item_out(it, _skill_names(db))
 
@@ -498,6 +506,18 @@ async def say_it(item_id: uuid.UUID, request: Request, user: CurrentUser, db: DB
     """"Say it again": the learner records the better sentence; we transcribe it with the same
     local Whisper as evaluations and show which words came through. Grading stays with the learner."""
     it = get_owned(db, ReviewItem, item_id, user, "Review item")
+    if it.category == "pronunciation":
+        # Pronunciation cards: the watched words must come through clearly (no prompt, confidence).
+        from ..pronounce import assess
+        from .shadowing import hear_sentence
+
+        res = assess(it.better, await hear_sentence(request, user, f"review-{it.id}"))
+        watched = set(it.said.split(", "))
+        hits = [
+            WordHit(w=w["w"], hit=w["status"] == "good", fix=w["w"].strip(".,!?;:\"“”()") in watched) for w in res["words"]
+        ]
+        ok = all(h.hit for h in hits if h.fix)
+        return SayOut(heard=res["heard"], score=round(res["scores"]["words"] / 100, 2), ok=ok, words=hits)
     heard = await _hear(request, user, f"review-{it.id}")
     return SayOut(heard=heard, **compare(it.better, heard, it.said))
 

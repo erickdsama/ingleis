@@ -1,4 +1,5 @@
-// Worker for long-running jobs (River on Postgres): session evaluation and personal scenarios.
+// Worker for long-running jobs (River on Postgres): session evaluation, uploaded meetings and
+// personal scenarios.
 //
 //	worker migrate   apply River's tables (run before the API enqueues anything)
 //	worker           run the job processor
@@ -77,6 +78,16 @@ func main() {
 			}
 			return nil, llm.ErrNoKey
 		}
+	} else if env("LLM_PROVIDER", "anthropic") == "local" {
+		// Free mode: every learner's evaluation runs on the local model; no keys involved.
+		local := llm.NewOpenAICompat(
+			env("LOCAL_LLM_URL", "http://ollama:11434/v1"),
+			env("LOCAL_LLM_MODEL", "qwen3.5:9b"),
+			env("LOCAL_LLM_API_KEY", "local"),
+			env("LOCAL_EVAL_REASONING", ""),
+		)
+		model, cheapModel = "local/"+local.Model, "local/"+local.Model
+		clients = func(context.Context, string) (llm.Client, error) { return local, nil }
 	} else {
 		model = "fake"
 	}
@@ -84,6 +95,7 @@ func main() {
 	workers := river.NewWorkers()
 	// Personal scenarios are short creative writing: always the cheaper model.
 	river.AddWorker(workers, &jobs.PlanScenariosWorker{Pool: pool, LLM: fallback, Clients: clients, Model: cheapModel})
+	river.AddWorker(workers, &jobs.TranscribeMeetingWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090"))})
 	river.AddWorker(workers, &jobs.EvaluateWorker{Pool: pool, Audio: audio.New(env("AUDIO_URL", "http://localhost:8090")), LLM: fallback, Clients: clients, Model: model, CheapModel: cheapModel})
 
 	rc, err := river.NewClient(riverpgxv5.New(pool), &river.Config{

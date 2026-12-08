@@ -8,6 +8,8 @@
 #   INGLEIS_DIR=~/ingleis   where the files go
 #   INGLEIS_REF=main        branch or tag to take the files from
 #   INGLEIS_YES=1           don't ask anything (fill .env yourself later)
+#   INGLEIS_FREE=1|0        free mode (local models on your NVIDIA GPU) on or off without asking;
+#                           INGLEIS_FREE=1 also turns it on in an existing install
 # Run it again to update: it keeps your .env and your data.
 set -eu
 
@@ -43,7 +45,7 @@ ask() { # ask VAR "question" [secret]
 
 # Writes KEY=value into .env, replacing the line if it exists. Values are checked first.
 set_env() {
-  case "$2" in *[!A-Za-z0-9_.-]*) die "Unexpected characters in $1; edit $DIR/.env by hand." ;; esac
+  case "$2" in *[!A-Za-z0-9_.:-]*) die "Unexpected characters in $1; edit $DIR/.env by hand." ;; esac
   if grep -q "^$1=" .env; then
     sed "s|^$1=.*|$1=$2|" .env >.env.tmp && mv .env.tmp .env
   else
@@ -51,17 +53,67 @@ set_env() {
   fi
 }
 
+# Free mode: with an NVIDIA GPU everything can run locally (Ollama + Whisper + Kokoro), no keys.
+# Models are picked by VRAM; see docs/local-mode.md.
+gpu_mb=""
+if command -v nvidia-smi >/dev/null 2>&1; then
+  gpu_mb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc 0-9)
+  gpu_name=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1)
+fi
+enable_free() {
+  if ! docker info 2>/dev/null | grep -qi nvidia; then
+    echo "  Docker can't use the GPU yet: install nvidia-container-toolkit and restart Docker"
+    echo "  (https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),"
+    echo "  then run this installer again with INGLEIS_FREE=1. Continuing without free mode."
+    return 0
+  fi
+  if [ "$gpu_mb" -ge 22000 ]; then llm=gemma4:26b; stt=medium.en
+  elif [ "$gpu_mb" -ge 15000 ]; then llm=gemma4:12b; stt=small.en
+  elif [ "$gpu_mb" -ge 11000 ]; then llm=qwen3.5:9b; stt=small.en
+  else llm=qwen3.5:4b; stt=base.en; fi
+  set_env COMPOSE_PROFILES local
+  set_env LOCAL_VOICE true
+  set_env LLM_PROVIDER local
+  set_env LOCAL_LLM_MODEL "$llm"
+  set_env LOCAL_STT_MODEL "$stt"
+  free=1
+  say "Free mode on: $llm + Whisper $stt + Kokoro on your GPU (first start downloads ~15 GB)"
+}
+free=0
+want_free() { # decides whether to offer/turn on free mode
+  [ -n "$gpu_mb" ] || return 1
+  [ "${INGLEIS_FREE:-}" = 0 ] && return 1
+  if [ "$gpu_mb" -lt 7500 ]; then
+    echo "Found $gpu_name with $((gpu_mb / 1024)) GB: free mode needs at least 8 GB of VRAM."
+    return 1
+  fi
+  [ "${INGLEIS_FREE:-}" = 1 ] && return 0
+  [ "${INGLEIS_YES:-}" = 1 ] && return 1  # unattended installs only switch it on with INGLEIS_FREE=1
+  [ -r /dev/tty ] || return 1
+  ans=""
+  ask ans "Found $gpu_name ($((gpu_mb / 1024)) GB). Free mode: run the voice and the evaluation on it, no API keys? [Y/n] "
+  case "$ans" in n|N|no|No) return 1 ;; esac
+  return 0
+}
+
 if [ -f .env ]; then
   say "Keeping your existing .env"
+  [ "${INGLEIS_FREE:-}" = 1 ] && want_free && enable_free
 else
   umask 077  # .env holds your keys: readable only by you
   curl -fsSL -o .env "$BASE/env.example" || die "Could not download env.example"
   secret=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
   set_env JWT_SECRET "$secret"
 
+  if want_free; then enable_free; fi
+
   echo
   echo "Bring your own keys (Enter to skip; you can add them later in $DIR/.env)."
-  echo "Without keys it still runs, with a fake voice, so you can try the flow."
+  if [ "$free" = 1 ]; then
+    echo "Optional in free mode: GPT-Live sounds more natural and Claude corrects in more depth."
+  else
+    echo "Without keys it still runs, with a fake voice, so you can try the flow."
+  fi
   openai=""; anthropic=""
   ask openai "  OpenAI key (voice partner): " secret
   ask anthropic "  Anthropic key (evaluation): " secret
@@ -90,6 +142,8 @@ cat <<MSG
 
   Create your account there. Practising alone? Set SIGNUPS_OPEN=false in $DIR/.env afterwards.
   The audio service downloads its Whisper model (~470 MB) once, in the background.
+  Free mode? The text model and the voice download on first start; until then the local voice
+  says it is loading. Follow it with: cd $DIR && docker compose logs -f ollama-pull voice-local
 
   From your phone (needs HTTPS): set LAB_ACCESS_CODE in .env, then
     cd $DIR && docker compose --profile phone up -d && docker compose logs phone | grep trycloudflare

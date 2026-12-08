@@ -70,8 +70,15 @@ def effective(db: Session, user: User, s: Settings) -> Settings:
 
 def voice_ready(eff: Settings, s: Settings) -> bool:
     """False when the learner has no voice key on a server that does have keys: they must add
-    theirs. On a server without any key, the fake voice is fine (development)."""
-    return bool(eff.openai_api_key or eff.gemini_api_key) or not server_has_keys(s)
+    theirs. On a server without any key, the fake voice is fine (development). The local voice
+    (free mode) is open to every account on the server."""
+    return bool(eff.openai_api_key or eff.gemini_api_key or s.local_voice) or not server_has_keys(s)
+
+
+def evaluator_ready(eff: Settings, s: Settings) -> bool:
+    """Whether the worker can write this learner's evaluations and scenarios with a real model:
+    their Anthropic key (or the owner's), or the local model in free mode."""
+    return s.llm_provider == "local" or bool(eff.anthropic_api_key)
 
 
 def source(db: Session, user: User, s: Settings) -> dict[str, str]:

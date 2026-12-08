@@ -68,7 +68,7 @@ def lab_providers(s: SettingsDep) -> dict[str, Any]:
 
 
 class ConnectIn(BaseModel):
-    provider: Literal["realtime_mini", "gemini_live", "fake"]
+    provider: Literal["realtime_mini", "gemini_live", "local", "fake"]
     profile: Profile = Profile()
 
 
@@ -81,6 +81,8 @@ def lab_credential(body: ConnectIn, s: SettingsDep) -> dict[str, Any]:
         return voice.realtime_credential(s, instructions=ins).dict()
     if body.provider == "gemini_live":
         return voice.gemini_credential(s, instructions=ins).dict()
+    if body.provider == "local":
+        return voice.local_credential(s, instructions=ins, session_id="lab").dict()
     return voice.fake_credential().dict()
 
 

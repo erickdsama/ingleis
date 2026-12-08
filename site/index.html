@@ -206,6 +206,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-bet
    <div class="row"><b>Voz económica (gpt-realtime mini)</b><span>Los mismos 600 min, a $0.03 por minuto</span><span class="usd">$18</span></div>
    <div class="row"><b>Evaluación con Claude</b><span>Se cobra por tokens de cada sesión analizada</span><span class="usd">centavos</span></div>
    <div class="row"><b>Transcripción y base de datos</b><span>Corren en tu computadora</span><span class="usd">$0</span></div>
+   <div class="row"><b>Modo gratis con tu GPU</b><span>Voz y evaluación con modelos locales en una NVIDIA de 8 GB o más. Sin llaves. Suena menos natural y corrige con menos detalle</span><span class="usd">$0</span></div>
   </div>
   <p class="note">Precios de lista de los proveedores, diciembre 2026. Tú pones un tope al mes (50 USD por defecto): al llegar al 80%, la app cambia sola a la voz y el modelo más baratos. Nunca te bloquea la práctica.</p>
  </div>
@@ -223,6 +224,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-bet
  </div>
  <div class="tabs" role="tablist">
   <button type="button" role="tab" aria-selected="true" aria-controls="p-manual" id="t-manual">A mano</button>
+  <button type="button" role="tab" aria-selected="false" aria-controls="p-free" id="t-free">Gratis con tu GPU</button>
   <button type="button" role="tab" aria-selected="false" aria-controls="p-phone" id="t-phone">Desde el teléfono</button>
   <button type="button" role="tab" aria-selected="false" aria-controls="p-update" id="t-update">Actualizar</button>
   <button type="button" role="tab" aria-selected="false" aria-controls="p-dev" id="t-dev">Desarrollar</button>
@@ -233,6 +235,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-bet
 curl -fsSL -o .env https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/env.example
 # pon OPENAI_API_KEY, ANTHROPIC_API_KEY y un JWT_SECRET largo en .env
 docker compose up -d</pre><button type="button" data-copy="c-manual">Copiar</button></div>
+ </div>
+ <div class="panel" role="tabpanel" id="p-free" aria-labelledby="t-free" hidden>
+  <p>¿Tienes una tarjeta NVIDIA de 8 GB o más? El instalador la detecta y te ofrece el modo gratis: Whisper te escucha, un modelo abierto en Ollama contesta y evalúa, y Kokoro habla con voz americana. Nada sale de tu computadora y no necesitas llaves. Elige el modelo según tu VRAM: 8 GB Qwen 3.5 4B, 12 GB Qwen 3.5 9B, 16 GB Gemma 4 12B, 24 GB Gemma 4 26B.</p>
+  <p>Necesitas el driver de NVIDIA y el <a href="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html">NVIDIA Container Toolkit</a>. ¿Ya lo instalaste en una instalación que tienes?</p>
+  <div class="cmd"><pre id="c-free">curl -fsSL https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/install.sh | INGLEIS_FREE=1 sh</pre><button type="button" data-copy="c-free">Copiar</button></div>
+  <p>Lo honesto: contesta por turnos, en 1 a 2 segundos, y no te sigue mientras hablas como GPT-Live. La voz es buena pero menos humana y las correcciones son más generales. Puedes tener las dos: las llaves, si las pones, se usan primero. En Mac, corre Ollama fuera de Docker y usa el perfil <code>local-host</code>.</p>
  </div>
  <div class="panel" role="tabpanel" id="p-phone" aria-labelledby="t-phone" hidden>
   <p>El teléfono solo presta el micrófono a páginas con HTTPS. Pon un <code>LAB_ACCESS_CODE</code> en <code>~/ingleis/.env</code> (quien tenga el link podría gastar tu crédito) y abre un túnel:</p>
@@ -260,10 +268,10 @@ docker compose up --build</pre><button type="button" data-copy="c-dev">Copiar</b
  <div class="faq">
   <details><summary>¿Dónde quedan mi voz y mis datos?</summary><p>En tu computadora: la base de datos, las grabaciones y la transcripción. Solo salen la plática en vivo hacia el proveedor de voz y el texto de cada sesión hacia Claude para evaluarla.</p></details>
   <details><summary>¿Qué nivel necesito?</summary><p>Uno con el que ya puedas sostener una plática sencilla. El diagnóstico inicial mide dónde estás y el plan apunta al siguiente subnivel.</p></details>
-  <details><summary>¿Funciona sin llaves de API?</summary><p>Sí, para probar el flujo: usa una voz de prueba del navegador y una evaluación de ejemplo. Para practicar de verdad necesitas al menos la llave de OpenAI.</p></details>
+  <details><summary>¿Funciona sin llaves de API?</summary><p>Sí. Con una tarjeta NVIDIA de 8 GB o más, el modo gratis corre la voz y la evaluación en tu computadora. Sin GPU y sin llaves solo arranca con una voz de prueba del navegador, para ver el flujo.</p></details>
   <details><summary>¿Puedo compartirla con alguien?</summary><p>Sí. Cada persona crea su cuenta y tiene su propio plan y su propio tope de gasto, pero todo se cobra a tus llaves. Si es solo para ti, pon SIGNUPS_OPEN=false después de crear tu cuenta.</p></details>
   <details><summary>¿Por qué Docker?</summary><p>Son cinco piezas (web, API, base de datos, evaluador y audio). Docker las arranca juntas con imágenes ya hechas para Intel y Apple Silicon.</p></details>
-  <details><summary>¿Es gratis?</summary><p>El código sí, con licencia MIT. Lo único que pagas es el uso de las APIs de voz y evaluación, directo a cada proveedor.</p></details>
+  <details><summary>¿Es gratis?</summary><p>El código sí, con licencia MIT. Con llaves pagas el uso de las APIs directo a cada proveedor. Con el modo gratis y tu propia GPU no pagas nada.</p></details>
  </div>
 </div></section>
 

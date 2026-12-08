@@ -29,7 +29,7 @@ LLM_PRICES: dict[str, tuple[float, float]] = {
 LLM_DEFAULT = LLM_PRICES["claude-opus-5-5"]  # unknown Claude model: assume the dearest we use
 
 # USD per active minute, measured in the lab (Dec 2026, 8-min sessions); mirrors voice.available().
-VOICE_PRICES: dict[str, float] = {"gpt_live": 0.05, "realtime_mini": 0.025, "gemini_live": 0.045, "fake": 0.0}
+VOICE_PRICES: dict[str, float] = {"gpt_live": 0.05, "realtime_mini": 0.025, "gemini_live": 0.045, "local": 0.0, "fake": 0.0}
 
 
 def month_start(now: datetime | None = None) -> datetime:
@@ -37,11 +37,19 @@ def month_start(now: datetime | None = None) -> datetime:
     return n.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+# USD per second of model voice for shadowing (text to speech); mirrors tts.PRICE_PER_SECOND.
+TTS_PRICES: dict[str, float] = {"gemini_tts": 25 * 18 / 1_000_000, "openai_tts": 0.015 / 60}
+VOICE_KINDS = ("voice_minutes", "tts_seconds")
+
+
 def _price(provider: str, kind: str, qty: float) -> float:
+    if kind == "tts_seconds":
+        return qty * TTS_PRICES.get(provider, 0.0)
     if kind == "voice_minutes":
         return qty * VOICE_PRICES.get(provider, 0.05)
     if kind in ("llm_input_tokens", "llm_output_tokens"):
-        if provider in ("fake", ""):
+        # Local models (free mode) are stored as "local/<model>": no bill.
+        if provider in ("fake", "") or provider.startswith("local/"):
             return 0.0
         inp, out = LLM_PRICES.get(provider, LLM_DEFAULT)
         return qty / 1_000_000 * (inp if kind == "llm_input_tokens" else out)
@@ -69,8 +77,8 @@ def month_spend(db: Session, user_id: uuid.UUID, settings: Settings, now: dateti
         .where(UsageRecord.user_id == user_id, UsageRecord.created_at >= month_start(now))
         .group_by(UsageRecord.provider, UsageRecord.kind)
     ).all()
-    voice = sum(_price(p, k, q or 0) for p, k, q in rows if k == "voice_minutes")
-    ev = sum(_price(p, k, q or 0) for p, k, q in rows if k != "voice_minutes")
+    voice = sum(_price(p, k, q or 0) for p, k, q in rows if k in VOICE_KINDS)
+    ev = sum(_price(p, k, q or 0) for p, k, q in rows if k not in VOICE_KINDS)
     return Spend(voice=round(voice, 4), evaluation=round(ev, 4), budget=settings.monthly_budget_usd)
 
 

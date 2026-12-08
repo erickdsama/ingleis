@@ -60,3 +60,14 @@ class PlanScenariosArgs:
 
     def to_json(self) -> str:
         return json.dumps({"user_id": self.user_id})
+
+
+@dataclass
+class TranscribeMeetingArgs:
+    """An uploaded meeting: transcribe it and split it into voices (the slow part, on the worker)."""
+
+    session_id: str
+    kind: str = "transcribe_meeting"
+
+    def to_json(self) -> str:
+        return json.dumps({"session_id": self.session_id})

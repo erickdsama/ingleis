@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
+import jwt
 from fastapi import HTTPException
 
 from .config import Settings
@@ -23,6 +24,7 @@ class ProviderInfo:
     # "webrtc-relay": browser sends its SDP offer to our API, which forwards it (GPT-Live).
     # "webrtc-token": browser posts its SDP offer to the provider with an ephemeral token (Realtime).
     # "websocket-token": browser opens a WebSocket with an ephemeral token (Gemini Live).
+    # "local-ws": browser opens a WebSocket to our own voice-local service with a signed ticket.
     # "browser": the browser's own speech synthesis, for development without keys.
     transport: str
     price_per_min_usd: float
@@ -69,6 +71,10 @@ def available(s: Settings) -> list[ProviderInfo]:
         )
     if s.gemini_api_key:
         out.append(ProviderInfo("gemini_live", "Gemini Live", s.gemini_live_model, s.gemini_live_voice, "websocket-token", 0.045))
+    if s.local_voice:
+        # Free: runs on this machine. Last among the configured ones, so keys still win with
+        # VOICE_PROVIDER=auto; cheap mode (cheapest first) picks it.
+        out.append(ProviderInfo("local", "Local (free)", s.local_llm_model, s.local_voice_name, "local-ws", 0.0))
     if not out:
         out.append(ProviderInfo("fake", "Fake (browser voice)", "fake", "browser", "browser", 0.0))
     return out
@@ -172,6 +178,30 @@ def gemini_credential(s: Settings, *, instructions: str) -> Credential:
     )
 
 
+LOCAL_TICKET_AUDIENCE = "ingleis-local-voice"
+
+
+def local_credential(s: Settings, *, instructions: str, session_id: str = "", recasts: bool = True) -> Credential:
+    """The voice-local service trusts tickets signed with JWT_SECRET: the prompt travels inside,
+    so the browser can't change it, and the ticket expires quickly."""
+    exp = datetime.now(timezone.utc) + timedelta(minutes=s.local_ticket_minutes)
+    ticket = jwt.encode(
+        # recast: whether the local tutor may echo mistakes back corrected (not in the level check).
+        {"aud": LOCAL_TICKET_AUDIENCE, "ins": instructions, "voice": s.local_voice_name, "sid": session_id, "recast": recasts, "exp": exp},
+        s.jwt_secret,
+        algorithm="HS256",
+    )
+    return Credential(
+        provider="local",
+        transport="local-ws",
+        model=s.local_llm_model,
+        voice=s.local_voice_name,
+        token=ticket,
+        connect_url=s.local_voice_path,
+        expires_at=exp.isoformat(),
+    )
+
+
 FAKE_SCRIPT = [
     "Hey! Nice to meet you. So, tell me a bit about what you do at work.",
     "Oh, interesting. What's the hardest part of that, would you say?",
@@ -187,7 +217,7 @@ def fake_credential() -> Credential:
 
 def choose(s: Settings, *, cheap: bool = False) -> ProviderInfo:
     """VOICE_PROVIDER=auto picks the first configured provider (GPT-Live, then Realtime mini, then
-    Gemini Live); a named provider is used if its key is set. With no keys: the fake browser voice.
+    Gemini Live, then the local voice); a named provider is used if its key is set. With no keys: the fake browser voice.
     cheap (monthly budget nearly spent) picks the cheapest configured provider instead."""
     options = available(s)
     if cheap:
@@ -199,7 +229,9 @@ def choose(s: Settings, *, cheap: bool = False) -> ProviderInfo:
     return options[0]
 
 
-def mint(s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: str) -> Credential:
+def mint(
+    s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: str, session_id: str = "", recasts: bool = True
+) -> Credential:
     """A credential for the browser. GPT-Live has none: the browser sends its SDP offer to
     relay_url (our API), which creates the session server side."""
     if provider.id == "gpt_live":
@@ -214,4 +246,6 @@ def mint(s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: s
         return realtime_credential(s, instructions=instructions)
     if provider.id == "gemini_live":
         return gemini_credential(s, instructions=instructions)
+    if provider.id == "local":
+        return local_credential(s, instructions=instructions, session_id=session_id, recasts=recasts)
     return fake_credential()

@@ -344,3 +344,54 @@ class StudyWeek(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()
+
+
+class Meeting(Base):
+    """A recording of a real meeting the learner took part in, evaluated like a practice session
+    (its practice_sessions row has mode "meeting"; the evaluation and review cards hang off it).
+
+    Privacy: other people's voices are in the recording. The file is deleted as soon as the learner
+    says which voice is theirs (or after MEETING_KEEP_HOURS), and from then on only the learner's
+    lines and, as context, a short piece of the line said right before each of them are kept.
+    """
+
+    __tablename__ = "meetings"
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("practice_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = owner()
+    # Storage key under AUDIO_DIR (<user>/meetings/<session>.<ext>); NULL once deleted.
+    file_key: Mapped[str | None] = mapped_column(String(400))
+    bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    mime: Mapped[str] = mapped_column(String(80))
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    transcriber: Mapped[str | None] = mapped_column(String(40))
+    # [{start_ms, end_ms, text, speaker, words?}] from the audio service; trimmed after the choice.
+    lines: Mapped[list | None] = mapped_column(JSONB)
+    # [{id, talk_ms, lines, sample_start_ms, sample_end_ms, sample_text, distance}]
+    speakers: Mapped[list | None] = mapped_column(JSONB)
+    guess: Mapped[int | None] = mapped_column(Integer)
+    confident: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The voices the learner said are theirs.
+    chosen: Mapped[list | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
+    audio_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at()
+
+
+class ShadowAttempt(Base):
+    """One try at a shadowing phrase: hear the model voice, say it the same way. Keeps the scores
+    and which words didn't come through (never the recording)."""
+
+    __tablename__ = "shadow_attempts"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    # Bank phrase ("b-…") or a review card ("r-<review item id>").
+    phrase_id: Mapped[str] = mapped_column(String(60), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    overall: Mapped[int] = mapped_column(Integer)
+    # {"words", "rhythm", "intonation", "overall"} 0-100 (rhythm/intonation null without a model voice)
+    scores: Mapped[dict] = mapped_column(JSONB, default=dict)
+    weak: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    heard: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created_at()

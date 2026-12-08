@@ -3,7 +3,7 @@ export interface ProviderInfo {
   label: string;
   model: string;
   voice: string;
-  transport: "webrtc-relay" | "webrtc-token" | "websocket-token" | "browser";
+  transport: "webrtc-relay" | "webrtc-token" | "websocket-token" | "local-ws" | "browser";
   price_per_min_usd: number;
 }
 
@@ -159,6 +159,46 @@ export interface StudyPlan {
   week?: { index: number; focus: string | null; focus_name: string | null; slots: PlanSlot[]; done: number; total: number };
   difficulty?: { value: number; label: string };
   history?: WeekNumbers[];
+  warmup?: { phrases: number; today: number; due_words: number };
+}
+
+export interface ShadowPhrase {
+  id: string;
+  text: string;
+  source: "pronunciation" | "focus" | "yours" | "goal";
+  why_es: string;
+  note_es: string;
+  review_id: string | null;
+  words: string[];
+}
+
+export interface ShadowRound {
+  voice: "gemini_tts" | "openai_tts" | "browser";
+  focus: string | null;
+  focus_name: string | null;
+  phrases: ShadowPhrase[];
+  today: number;
+  due_words: number;
+  week_avg: number | null;
+}
+
+export interface ShadowWord {
+  w: string;
+  status: "good" | "unclear" | "missed";
+  heard: string | null;
+  prob: number | null;
+}
+
+export interface ShadowResult {
+  words: ShadowWord[];
+  weak: string[];
+  heard: string;
+  scores: { words: number; rhythm: number | null; intonation: number | null; overall: number };
+  pace: { you_ms: number; model_ms: number; ratio: number } | null;
+  tips: string[];
+  model_times: ([number, number] | null)[] | null;
+  card: "added" | "fixed" | "good" | "again" | null;
+  today: number;
 }
 
 export interface Today {
@@ -313,6 +353,24 @@ export type Usage = {
   cheap_from_usd: number;
 };
 
+export type MeetingSpeaker = { id: number; talk_ms: number; lines: number; sample_text: string | null };
+export type MeetingLine = { i: number; start_ms: number; end_ms: number; text: string; speaker: number };
+export type Meeting = {
+  session_id: string;
+  status: string;
+  title: string;
+  duration_ms: number;
+  bytes: number;
+  created_at: string;
+  speakers: MeetingSpeaker[];
+  guess: number | null;
+  confident: boolean;
+  lines: MeetingLine[];
+  audio: boolean;
+  chosen: number[] | null;
+  error: string | null;
+};
+
 export type KeySource = "own" | "server" | "none";
 
 export type Setup = {
@@ -331,6 +389,8 @@ export type Setup = {
   server_keys: boolean;
   voice_ready: boolean;
   evaluation_ready: boolean;
+  /** Free mode: this server runs its own voice and/or evaluation models. */
+  local?: { voice: boolean; evaluation: boolean };
   voice: { id: string; label: string };
   monthly_budget_usd: number;
 };

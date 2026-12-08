@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8088"]
     data_dir: str = "./data"
 
-    # auto | gpt_live | realtime_mini | gemini_live | fake. "auto" uses the first provider with a key.
+    # auto | gpt_live | realtime_mini | gemini_live | local | fake. "auto" uses the first provider
+    # with a key, then the local voice if it is on.
     voice_provider: str = "auto"
     # Monthly spend per learner (USD, estimated from list prices). From 80% on, sessions use the
     # cheapest voice and the cheaper evaluation model. 0 turns the cap off.
@@ -36,6 +37,10 @@ class Settings(BaseSettings):
     audio_dir: str = "./data/audio"
     # The audio service (whisper.cpp), used live by "say it again" in review.
     audio_url: str = "http://localhost:8090"
+    # Uploaded meetings: largest file accepted, and how long the recording (with other people's
+    # voices) may wait for the learner to pick their voice before it is deleted anyway.
+    meeting_max_mb: int = 300
+    meeting_keep_hours: int = 24
     # river (Go worker picks jobs from Postgres) | memory (tests)
     queue_backend: str = "river"
 
@@ -52,6 +57,30 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_live_voice: str = "Aoede"
+
+    # Model voice for shadowing (text to speech): auto | gemini | openai | browser. "auto" uses
+    # Gemini TTS if there's a Gemini key, then OpenAI, else the browser's own voice (robotic,
+    # development only). Generated audio is cached on disk, so each phrase is paid for once.
+    tts_provider: str = "auto"
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_tts_voice: str = "Kore"
+    # gpt-4o-mini-tts is retired by OpenAI on 2027-01-06; set a newer /v1/audio/speech model here.
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_tts_voice: str = "marin"
+
+    # Free mode: the local voice partner (voice-local service: Whisper + a local LLM + Kokoro) runs
+    # on this machine's GPU. Turned on by the "local" compose profile; needs no keys.
+    local_voice: bool = False
+    # Where the browser opens the local voice WebSocket (the web container proxies it).
+    local_voice_path: str = "/local-voice/ws"
+    # Shown in the app and stored with each session; the voice-local service decides the real ones.
+    local_llm_model: str = "qwen3.5:9b"
+    local_voice_name: str = "af_heart"
+    # anthropic | local. The worker reads the same LLM_PROVIDER: "local" evaluates with the local
+    # model (free mode) and needs no Anthropic key.
+    llm_provider: str = "anthropic"
+    # How long the browser has to open the local voice after the session starts.
+    local_ticket_minutes: int = 2
 
     # Required by the lab endpoints when set. Set it on any deployment reachable from the internet,
     # otherwise anyone who finds the URL can spend your voice credit.

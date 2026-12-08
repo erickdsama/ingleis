@@ -28,6 +28,7 @@ const NAMES: Record<string, string> = {
   gpt_live: "GPT-Live",
   realtime_mini: "Realtime mini",
   gemini_live: "Gemini Live",
+  local: "Local (gratis)",
   fake: "Voz falsa",
 };
 

@@ -25,6 +25,11 @@ curl -fsSL https://raw.githubusercontent.com/erickdsama/ingleis/main/deploy/inst
 open http://localhost:8088
 ```
 
+**Free mode:** have an NVIDIA GPU with 8 GB or more? The installer offers to run the voice partner
+and the evaluation on it with open models (Whisper + Qwen/Gemma in Ollama + Kokoro): no API keys,
+$0. It sounds less natural than GPT-Live and corrects in less depth; see
+[docs/local-mode.md](docs/local-mode.md) for hardware and trade-offs.
+
 Prefer to do it by hand? See [deploy/docker-compose.yml](deploy/docker-compose.yml). Update with
 `docker compose pull && docker compose up -d` in `~/ingleis`. Landing page: [site/](site/).
 
@@ -80,6 +85,7 @@ npm run typecheck
 | Worker | Go + River, evaluates each session | MVP |
 | Audio | Rust + whisper.cpp: word timings, fillers, pauses, AS-units | MVP |
 | Evaluation | Claude Opus 5.5, strict JSON anchored to timestamps | MVP |
+| Free mode | `voice-local` (Python: faster-whisper + Silero VAD + Kokoro) and Ollama, `local` profile | MVP |
 
 Keys never reach the browser: the API mints short-lived credentials (or relays the WebRTC offer, for
 GPT-Live).
@@ -88,7 +94,7 @@ Sharing your server? Only the first account (the owner) uses the keys in `.env`.
 their own OpenAI / Anthropic / Gemini keys in Perfil > Tus llaves, so they never spend your credit.
 Those keys are stored encrypted (AES-256-GCM, `KEYS_SECRET` or `JWT_SECRET`) and only the last 4
 characters are ever shown. Perfil > Gastos shows each person's estimated spend; the owner also sees
-every account.
+every account. In free mode the local voice and evaluator are open to every account at no cost.
 
 ## License
 

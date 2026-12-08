@@ -41,8 +41,8 @@ def fresh(db: Session, user: User, limit: int = BATCH) -> list[PersonalScenario]
 def maybe_request(db: Session, user: User) -> bool:
     """Queues a new batch when it's worth it. Commits. Returns whether a job was queued."""
     s = get_settings()
-    if not keys.effective(db, user, s).anthropic_api_key:
-        return False  # without Claude there's nothing to write them; the fixed list is used
+    if not keys.evaluator_ready(keys.effective(db, user, s), s):
+        return False  # without Claude (or the local model) there's nothing to write them; the fixed list is used
     t = now()
     req = db.get(ScenarioRequest, user.id)
     if req and t - req.requested_at < PENDING_FOR:
@@ -70,7 +70,8 @@ def maybe_request(db: Session, user: User) -> bool:
 
 def pending(db: Session, user: User) -> bool:
     req = db.get(ScenarioRequest, user.id)
-    return bool(keys.effective(db, user, get_settings()).anthropic_api_key) and req is not None and now() - req.requested_at < PENDING_FOR
+    s = get_settings()
+    return keys.evaluator_ready(keys.effective(db, user, s), s) and req is not None and now() - req.requested_at < PENDING_FOR
 
 
 def plan_from(p: PersonalScenario) -> dict:

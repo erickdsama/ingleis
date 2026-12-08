@@ -1,7 +1,7 @@
 """news feeds per learner
 
 Revision ID: b3d9f4e2a6c1
-Revises: a7e3c1d9b2f4
+Revises: 743dc23f3214
 Create Date: 2026-12-08 16:30:00
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision: str = 'b3d9f4e2a6c1'
-down_revision: Union[str, Sequence[str], None] = 'a7e3c1d9b2f4'
+down_revision: Union[str, Sequence[str], None] = '743dc23f3214'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -61,6 +61,9 @@ async def tutor_turn(ws, transcript: list, timeline: list, t0: float) -> float |
             text += ev["text"]
         elif ev["type"] == "transcript" and ev["who"] == "user":
             transcript.append({"speaker": "learner_heard", "text": ev["text"]})
+        elif ev["type"] == "recast":
+            transcript.append({"speaker": "recast", "said": ev["said"], "better": ev["better"]})
+            print(f"  recast: {ev['said']!r} -> {ev['better']!r}", flush=True)
         elif ev["type"] == "error":
             raise RuntimeError(ev["message"])
         elif ev["type"] == "tutor_done":

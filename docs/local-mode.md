@@ -24,6 +24,14 @@ by the web container). The API signs a short ticket with the session prompt, so 
 change it. The tutor answers sentence by sentence as the model writes, so the first words come
 before the whole reply is ready.
 
+Small models rarely notice a learner's mistake while chatting, so each learner turn first goes
+through a short, separate "fix this sentence" call; when it finds a real mistake, the tutor is told
+to echo the idea back correctly at the start of its reply (a recast), never pointing it out. It adds
+a few hundred milliseconds per turn on a GPU (`LOCAL_RECAST_PASS=false` turns it off) and is
+skipped in the level check, where the tutor must not correct. After an evaluation, each correction
+the local model wrote gets a narrow yes/no check ("was the learner's line really wrong?") and
+corrections of lines that were already right are dropped.
+
 Turn taking is server side: about 0.9 s of silence ends your turn (`LOCAL_END_SILENCE_MS`).
 "Hold to keep thinking" suspends that. If you start talking again before the tutor's first word,
 it drops its answer and waits for you; if you talk over it for a moment, it stops.
@@ -82,8 +90,9 @@ Mixing is fine: local voice with Claude evaluations (keep `ANTHROPIC_API_KEY`, l
   about 1 to 2 s on a 12 GB GPU after you stop, plus the silence that ends your turn.
 - **Voice.** Kokoro is the most natural small open voice, but it is still a reading voice: less
   laughter, fewer "mm-hm"s, steadier rhythm than GPT-Live.
-- **Teaching.** A 9B model follows the session plan and recasts mistakes less reliably than
-  GPT-Live, and its evaluations are shorter and more generic than Claude's. Bigger GPUs help.
+- **Teaching.** A 9B model follows the session plan less reliably than GPT-Live; the recast pass
+  and the correction check close part of the gap. Its evaluations are shorter and more generic
+  than Claude's. Bigger GPUs help.
 - **Pronunciation.** Same Whisper-based checks as the paid mode; nothing is lost there.
 
 Want to hear it before installing? The `Local mode` workflow on GitHub runs the whole stack on a
@@ -101,6 +110,7 @@ CPU runner with a scripted learner and uploads the conversation as an artifact
 | `LOCAL_EVAL_TIMEOUT_MIN` | `15` | Raise it for slow GPUs or CPU-only evaluation |
 | `LOCAL_VOICE_NAME` | `af_heart` | Kokoro voice: `af_bella`, `af_nicole`, `am_michael`, `am_fenrir` |
 | `LOCAL_VOICE_SPEED` | `1.0` | Slower for lower levels, e.g. `0.9` |
+| `LOCAL_RECAST_PASS` | `true` | The extra pass that lets the tutor recast mistakes |
 | `LOCAL_END_SILENCE_MS` | `900` | Raise it if the tutor jumps in while you think |
 | `LOCAL_BARGE_IN_MS` | `350` | Speech over the tutor needed to stop it |
 | `OLLAMA_CONTEXT_LENGTH` | `16384` | Long sessions need room for the whole transcript |

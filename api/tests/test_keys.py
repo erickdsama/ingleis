@@ -101,6 +101,10 @@ def test_free_mode_needs_no_keys_for_anyone(api, monkeypatch):
     assert r.status_code == 200
     cred = r.json()["credential"]
     assert cred["provider"] == "local" and cred["transport"] == "local-ws" and cred["token"]
+    import jwt
+
+    claims = jwt.decode(cred["token"], s.jwt_secret, algorithms=["HS256"], audience="ingleis-local-voice")
+    assert claims["sid"] == sid and claims["recast"] is True
 
 
 def test_usage_detail_and_owner_view(api, monkeypatch):

@@ -181,12 +181,13 @@ def gemini_credential(s: Settings, *, instructions: str) -> Credential:
 LOCAL_TICKET_AUDIENCE = "ingleis-local-voice"
 
 
-def local_credential(s: Settings, *, instructions: str, session_id: str = "") -> Credential:
+def local_credential(s: Settings, *, instructions: str, session_id: str = "", recasts: bool = True) -> Credential:
     """The voice-local service trusts tickets signed with JWT_SECRET: the prompt travels inside,
     so the browser can't change it, and the ticket expires quickly."""
     exp = datetime.now(timezone.utc) + timedelta(minutes=s.local_ticket_minutes)
     ticket = jwt.encode(
-        {"aud": LOCAL_TICKET_AUDIENCE, "ins": instructions, "voice": s.local_voice_name, "sid": session_id, "exp": exp},
+        # recast: whether the local tutor may echo mistakes back corrected (not in the level check).
+        {"aud": LOCAL_TICKET_AUDIENCE, "ins": instructions, "voice": s.local_voice_name, "sid": session_id, "recast": recasts, "exp": exp},
         s.jwt_secret,
         algorithm="HS256",
     )
@@ -228,7 +229,9 @@ def choose(s: Settings, *, cheap: bool = False) -> ProviderInfo:
     return options[0]
 
 
-def mint(s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: str, session_id: str = "") -> Credential:
+def mint(
+    s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: str, session_id: str = "", recasts: bool = True
+) -> Credential:
     """A credential for the browser. GPT-Live has none: the browser sends its SDP offer to
     relay_url (our API), which creates the session server side."""
     if provider.id == "gpt_live":
@@ -244,5 +247,5 @@ def mint(s: Settings, provider: ProviderInfo, *, instructions: str, relay_url: s
     if provider.id == "gemini_live":
         return gemini_credential(s, instructions=instructions)
     if provider.id == "local":
-        return local_credential(s, instructions=instructions, session_id=session_id)
+        return local_credential(s, instructions=instructions, session_id=session_id, recasts=recasts)
     return fake_credential()

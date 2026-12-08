@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.conversation import CHUNK, Conversation, SentenceSplitter, clean_for_speech
+from app.conversation import CHUNK, FIX_SYSTEM, Conversation, SentenceSplitter, clean_for_speech, real_fix
 from app.engines import OpenAICompatLLM, clean_transcript
 from app.main import TICKET_AUDIENCE, create_app
 
@@ -34,12 +34,19 @@ class FakeTTS:
 
 
 class FakeLLM:
-    def __init__(self, replies, delay=0.0):
+    def __init__(self, replies, delay=0.0, fixes=None):
         self.replies = list(replies)
         self.calls: list[list[dict]] = []
+        self.fix_calls: list[str] = []
+        self.fixes = dict(fixes or {})
         self.delay = delay
 
     async def stream(self, messages, usage):
+        if messages[0]["content"] == FIX_SYSTEM:
+            said = messages[1]["content"]
+            self.fix_calls.append(said)
+            yield self.fixes.get(said, "OK")
+            return
         self.calls.append([dict(m) for m in messages])
         reply = self.replies.pop(0) if self.replies else "Okay."
         for word in reply.split(" "):
@@ -274,3 +281,41 @@ def test_websocket_rejects_bad_ticket():
         with c.websocket_connect("/ws") as ws:
             ws.send_text(json.dumps({"type": "start", "ticket": jwt.encode({"aud": "other"}, "x" * 40, algorithm="HS256")}))
             assert ws.receive_json()["message"] == "bad ticket"
+
+
+def test_recast_pass_feeds_the_tutor():
+    async def run():
+        llm = FakeLLM(["Oh, so you explained it yesterday? How did it go?"],
+                      fixes={"Yesterday I explain it to my boss.": "Yesterday I explained it to my boss."})
+        conv, sent, _ = make(llm, FakeSTT(["Yesterday I explain it to my boss."]))
+        await say(conv)
+        await settle(conv)
+        return llm, conv, sent
+
+    llm, conv, sent = asyncio.run(run())
+    assert llm.fix_calls == ["Yesterday I explain it to my boss."]
+    note = llm.calls[0][-1]["content"]
+    assert note.startswith("Yesterday I explain it to my boss.") and '"Yesterday I explained it to my boss."' in note
+    assert {"type": "recast", "said": "Yesterday I explain it to my boss.", "better": "Yesterday I explained it to my boss."} in sent
+    assert conv.usage["recasts"] == 1
+    assert all("said" not in m for m in llm.calls[0])  # internal keys never reach the model
+
+
+def test_no_recast_when_correct_or_turned_off():
+    async def run(recasts):
+        llm = FakeLLM(["Cool."])
+        conv, _, _ = make(llm, FakeSTT(["I fixed the bug yesterday."]), recasts=recasts)
+        await say(conv)
+        await settle(conv)
+        return llm
+
+    on = asyncio.run(run(True))
+    assert on.fix_calls == ["I fixed the bug yesterday."] and "Private note" not in on.calls[0][-1]["content"]
+    off = asyncio.run(run(False))
+    assert off.fix_calls == []
+
+
+def test_real_fix_ignores_cosmetic_rewrites():
+    assert real_fix("um I fixed it", "I fixed it.") is None
+    assert real_fix("i fixed it", "OK") is None
+    assert real_fix("is a payment integration", "It's a payment integration.") == "It's a payment integration."

@@ -39,6 +39,44 @@ VOICE_RULES = (
 
 OPENING = "(The learner just joined. Greet them and start.)"
 
+# The recast pass: one short, separate call that only fixes the learner's sentence.
+FIX_SYSTEM = (
+    "You correct spoken English from a Spanish-speaking learner. You get one thing they said out loud. "
+    "If it has a real mistake (grammar, wrong or missing word, word order, wrong tense), write it back the "
+    "way a native speaker would say it, keeping their meaning and as many of their words as possible. "
+    "Ignore fillers (um, uh, eh), false starts, casual spoken style and missing punctuation: those are not "
+    "mistakes. If there is no real mistake, answer exactly: OK\n"
+    "Answer with the corrected sentence only, or OK. No explanations."
+)
+
+RECAST_NOTE = (
+    "\n(Private note, not said by the learner: they made a mistake. A correct way to say it is: \"{fixed}\". "
+    "Start your reply by echoing their idea back in that correct form, casually, the way a friend would "
+    "(for example: \"Oh, so you explained it to your manager yesterday?\"). Do not say it was a mistake, "
+    "do not explain grammar, then keep the conversation going.)"
+)
+
+_WORD = re.compile(r"[a-z0-9']+")
+
+
+def words(text: str) -> list[str]:
+    return _WORD.findall(text.lower())
+
+
+def strip_note(content: str) -> str:
+    return content.split("\n(Private note")[0]
+
+
+def real_fix(said: str, fixed: str) -> str | None:
+    """The model's rewrite, if it actually changes words (not just punctuation or fillers)."""
+    fixed = fixed.strip().strip('"').strip()
+    if not fixed or fixed.upper().rstrip(".") == "OK" or len(fixed) > 3 * len(said) + 40:
+        return None
+    fillers = {"um", "uh", "eh", "er", "hmm", "like"}
+    if [w for w in words(said) if w not in fillers] == [w for w in words(fixed) if w not in fillers]:
+        return None
+    return fixed
+
 _SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[.!?])$")
 
 
@@ -95,12 +133,14 @@ class Conversation:
         vad: VAD,
         instructions: str,
         voice: str,
+        recasts: bool = True,
         send_json: Callable[[dict], Awaitable[None]],
         send_audio: Callable[[bytes], Awaitable[None]],
         clock: Callable[[], float] = time.monotonic,
     ):
         self.s, self.stt, self.llm, self.tts, self.vad = s, stt, llm, tts, vad
         self.voice = voice or s.voice
+        self.recasts = recasts and s.recast_pass
         self.send_json, self.send_audio, self.clock = send_json, send_audio, clock
         self.system = instructions + VOICE_RULES + (f"\n{s.llm_prompt_suffix}" if s.llm_prompt_suffix else "")
         self.history: list[dict] = []
@@ -207,23 +247,49 @@ class Conversation:
         self.notes = []
         last = self.history[-1] if self.history else None
         if self.merge_next and last and last["role"] == "user":
-            last["content"] = f"{last['content']} {notes}{text}".strip()
+            said = f"{last.get('said', '')} {text}".strip()
+            last["content"] = f"{strip_note(last['content'])} {notes}{text}".strip()
+            last["said"] = said
         else:
-            self.history.append({"role": "user", "content": f"{notes}{text}"})
+            said = text
+            self.history.append({"role": "user", "content": f"{notes}{text}", "said": said})
         self.merge_next = False
-        self._answer()
+        self._answer(recast_of=said if self.recasts else None)
 
     # ---- the tutor's reply ---------------------------------------------------------------------
 
-    def _answer(self) -> None:
+    def _answer(self, recast_of: str | None = None) -> None:
         if self.reply and not self.reply.done():
             self.reply.cancel()
         self.reply_audio_sent = False
-        self.reply = asyncio.create_task(self._speak())
+        self.reply = asyncio.create_task(self._speak(recast_of))
 
-    async def _speak(self) -> None:
+    async def _fix(self, said: str) -> str | None:
+        """The recast pass. Any failure just means no recast this turn."""
+        try:
+            out = ""
+            msgs = [{"role": "system", "content": FIX_SYSTEM}, {"role": "user", "content": said}]
+            async for piece in self.llm.stream(msgs, self.usage):
+                out += piece
+                if len(out) > 400:
+                    break
+            return real_fix(said, out)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.warning("recast pass failed", exc_info=True)
+            return None
+
+    async def _speak(self, recast_of: str | None = None) -> None:
         spoken: list[str] = []
-        messages = [{"role": "system", "content": self.system}, *self.history]
+        if recast_of and len(words(recast_of)) >= 3 and self.history and self.history[-1]["role"] == "user":
+            fixed = await self._fix(recast_of)
+            if fixed:
+                self.usage["recasts"] = self.usage.get("recasts", 0) + 1
+                await self.send_json({"type": "recast", "said": recast_of, "better": fixed})
+                last = self.history[-1]
+                last["content"] = strip_note(last["content"]) + RECAST_NOTE.format(fixed=fixed)
+        messages = [{"role": "system", "content": self.system}, *({"role": m["role"], "content": m["content"]} for m in self.history)]
         split = SentenceSplitter()
         try:
             async for piece in self.llm.stream(messages, self.usage):

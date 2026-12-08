@@ -6,7 +6,7 @@ Protocol (one WebSocket per session segment, reached through the web container a
                      binary PCM16 little endian, 16 kHz mono (the microphone)
                      text   {"type":"hold","on":true|false} | {"type":"notify","text":"..."} | {"type":"close"}
   server -> browser  text   {"type":"ready"} | {"type":"transcript","who":"user"|"tutor","text":"...","append":bool}
-                            {"type":"interrupted"} | {"type":"tutor_done"} | {"type":"usage",...} | {"type":"error","message":"..."}
+                            {"type":"interrupted"} | {"type":"tutor_done"} | {"type":"recast","said":"...","better":"..."} | {"type":"usage",...} | {"type":"error","message":"..."}
                      binary PCM16 little endian, 24 kHz mono (the tutor's voice)
 """
 
@@ -95,6 +95,7 @@ def create_app(engines_factory=None) -> FastAPI:
             vad=engines.new_vad(),
             instructions=str(ticket.get("ins", "")),
             voice=str(ticket.get("voice", "")),
+            recasts=bool(ticket.get("recast", True)),
             send_json=send_json,
             send_audio=send_audio,
         )

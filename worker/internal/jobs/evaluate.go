@@ -209,6 +209,16 @@ func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt
 	if err := Sanitize(&c, tr.Turns, skillKeys); err != nil {
 		return err
 	}
+	if client.Name() == "local" {
+		// Free mode: a second, narrow check per correction drops the ones a small model invents.
+		var vu llm.Usage
+		c.Corrections, vu = VerifyCorrections(ctx, client, c.Corrections)
+		if vu.InputTokens > 0 {
+			if err := w.recordLLMUsage(ctx, s, vu); err != nil {
+				return err
+			}
+		}
+	}
 	return w.save(ctx, s, saveArgs{tr: tr, delivery: res.Metrics, content: &c, transcriber: res.Transcriber, transcriptionMs: res.DurationMs, model: resp.Usage.Model})
 }
 
@@ -497,11 +507,23 @@ func Sanitize(c *Content, turns []Turn, skills []string) error {
 		return best
 	}
 	c.Strength.TMs = snap(c.Strength.TMs)
+	haveText := false
+	for _, t := range turns {
+		haveText = haveText || (t.Speaker == "learner" && strings.TrimSpace(t.Text) != "")
+	}
 	var keep []Correction
 	for _, x := range c.Corrections {
 		x.Said, x.Better = strings.TrimSpace(x.Said), strings.TrimSpace(x.Better)
-		if x.Said == "" || x.Better == "" || strings.EqualFold(x.Said, x.Better) {
+		if x.Said == "" || x.Better == "" || strings.EqualFold(x.Said, x.Better) || cosmetic(x.Said, x.Better) {
 			continue
+		}
+		// Must quote something the learner said; moved to that line (when we have their words).
+		if haveText {
+			t, ok := anchorQuote(x.Said, x.TMs, turns)
+			if !ok {
+				continue
+			}
+			x.TMs = t
 		}
 		if !contains(skills, x.Skill) {
 			x.Skill = ""

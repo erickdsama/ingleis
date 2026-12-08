@@ -68,6 +68,17 @@ func TestLocalEvaluationLive(t *testing.T) {
 		t.Fatalf("sanitize: %v\n%s", err, resp.JSON)
 	}
 	t.Logf("model %s, %d in / %d out tokens, %s", resp.Usage.Model, resp.Usage.InputTokens, resp.Usage.OutputTokens, time.Since(start).Round(time.Second))
+	before := c.Corrections
+	start = time.Now()
+	c.Corrections, _ = VerifyCorrections(ctx, client, c.Corrections)
+	t.Logf("verify pass: kept %d of %d corrections in %s", len(c.Corrections), len(before), time.Since(start).Round(time.Second))
+	for _, x := range before {
+		kept := false
+		for _, y := range c.Corrections {
+			kept = kept || (x.Said == y.Said && x.Better == y.Better)
+		}
+		t.Logf("  kept=%v  %q -> %q", kept, x.Said, x.Better)
+	}
 	out, _ := json.MarshalIndent(c, "", "  ")
 	t.Logf("%s", out)
 	if p := os.Getenv("LOCAL_EVAL_OUT"); p != "" {

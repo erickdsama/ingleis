@@ -26,6 +26,11 @@ class Settings:
     llm_prompt_suffix: str = field(default_factory=lambda: os.environ.get("LOCAL_LLM_PROMPT_SUFFIX", ""))
     llm_max_tokens: int = field(default_factory=lambda: int(_env("LOCAL_LLM_MAX_TOKENS", "220")))
 
+    # Small local models rarely notice the learner's mistakes on their own while chatting. With
+    # this on, a short extra pass rewrites each learner turn correctly first, and the tutor is told
+    # to echo that version back naturally (a recast). Costs a few hundred ms per turn on a GPU.
+    recast_pass: bool = field(default_factory=lambda: _env("LOCAL_RECAST_PASS", "true").lower() in ("1", "true", "yes"))
+
     # cuda | cpu | auto (cuda when a GPU is visible).
     device: str = field(default_factory=lambda: _env("LOCAL_DEVICE", "auto"))
     # faster-whisper model for live turns: small.en is quick and good with accents; base.en on CPU.

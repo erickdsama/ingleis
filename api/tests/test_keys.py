@@ -84,6 +84,29 @@ def test_dev_server_without_keys_keeps_fake_voice(api, monkeypatch):
     assert r.status_code == 200 and r.json()["credential"]["provider"] == "fake"
 
 
+def test_free_mode_needs_no_keys_for_anyone(api, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "openai_api_key", "sk-owner")
+    monkeypatch.setattr(s, "anthropic_api_key", None)
+    monkeypatch.setattr(s, "local_voice", True)
+    monkeypatch.setattr(s, "llm_provider", "local")
+    signup(api)
+    tester = signup(api)
+    onboard(api, tester)
+    setup = api.get("/v1/setup", headers=tester).json()
+    assert setup["voice_ready"] is True and setup["evaluation_ready"] is True
+    assert setup["local"] == {"voice": True, "evaluation": True} and setup["voice"]["id"] == "local"
+    sid = api.post("/v1/sessions", json={"mode": "free"}, headers=tester).json()["id"]
+    r = api.post(f"/v1/sessions/{sid}/start", json=C, headers=tester)
+    assert r.status_code == 200
+    cred = r.json()["credential"]
+    assert cred["provider"] == "local" and cred["transport"] == "local-ws" and cred["token"]
+    import jwt
+
+    claims = jwt.decode(cred["token"], s.jwt_secret, algorithms=["HS256"], audience="ingleis-local-voice")
+    assert claims["sid"] == sid and claims["recast"] is True
+
+
 def test_usage_detail_and_owner_view(api, monkeypatch):
     from app.db import SessionLocal
     from app.models import UsageRecord, User

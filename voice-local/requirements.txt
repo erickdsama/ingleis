@@ -1,0 +1,9 @@
+# torch comes first from the CUDA wheel index (see Dockerfile); these resolve against it.
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+httpx==0.29.0
+pyjwt==2.15.1
+numpy<3
+faster-whisper==1.2.1
+kokoro==0.7.16
+silero-vad==6.3

@@ -11,11 +11,11 @@ const errText = (code: string): string | undefined =>
     key_invalid: t("Las llaves no llevan espacios.", "Keys have no spaces."),
   })[code];
 
-function status(k: Key) {
+function status(k: Key, freeMode = false) {
   if (k.source === "own") return { dot: C.aqua, label: `${t("Tuya", "Yours")} · ····${k.last4}` };
   if (k.source === "server") return { dot: C.periwinkle, label: t("Del servidor", "Server's") };
   if (k.broken) return { dot: C.coral, label: t("Vuelve a ponerla", "Add it again") };
-  return { dot: C.coral, label: k.id === "gemini" ? t("Opcional", "Optional") : t("Falta", "Missing") };
+  return { dot: C.coral, label: k.id === "gemini" || freeMode ? t("Opcional", "Optional") : t("Falta", "Missing") };
 }
 
 /** Each learner brings their own API keys, so nobody spends someone else's credit. They are
@@ -71,11 +71,28 @@ export default function Keys() {
         </span>
         <Mascot color={C.mustard} size={60} mood="smile" />
       </div>
+      {setup?.local && (setup.local.voice || setup.local.evaluation) && (
+        <div className="card surface" style={{ gap: 6 }}>
+          <div className="row between">
+            <span className="h-sm">{t("Modo gratis", "Free mode")}</span>
+            <Tag dot={C.aqua}>{setup.voice.id === "local" ? t("lo usas ahora", "in use") : t("disponible", "available")}</Tag>
+          </div>
+          <span className="muted" style={{ fontSize: 14 }}>
+            {setup.local.voice && setup.local.evaluation
+              ? t("Este servidor tiene sus propios modelos para la voz y la evaluación.", "This server has its own models for voice and evaluation.")
+              : setup.local.voice
+                ? t("Este servidor tiene sus propios modelos para la voz.", "This server has its own models for voice.")
+                : t("Este servidor tiene sus propios modelos para la evaluación.", "This server has its own models for evaluation.")}{" "}
+            {t("Puedes practicar sin llaves y no cuesta nada. Las llaves de abajo son opcionales y suenan más natural.", "You can practice without keys at no cost. The keys below are optional and sound more natural.")}
+          </span>
+        </div>
+      )}
       {setup && !setup.voice_ready && (
         <p className="error">{t("Sin llave de voz no puedes practicar todavía. Empieza por OpenAI.", "Without a voice key you can't practice yet. Start with OpenAI.")}</p>
       )}
       {setup?.keys.map((k) => {
-        const st = status(k);
+        const free = k.id === "anthropic" ? !!setup.local?.evaluation : !!setup.local?.voice;
+        const st = status(k, free);
         const editing = open === k.id;
         return (
           <div key={k.id} className="card surface" style={{ gap: 8 }}>
@@ -85,7 +102,7 @@ export default function Keys() {
             </button>
             <span className="muted" style={{ fontSize: 14 }}>
               {k.use}
-              {k.source !== "none" && setup.voice.id !== "none" && ((k.id === "openai" && setup.voice.id !== "gemini_live") || (k.id === "gemini" && setup.voice.id === "gemini_live"))
+              {k.source !== "none" && setup.voice.id !== "none" && ((k.id === "openai" && ["gpt_live", "realtime_mini"].includes(setup.voice.id)) || (k.id === "gemini" && setup.voice.id === "gemini_live"))
                 ? t(" · la que usas ahora", " · the one you use now")
                 : ""}
             </span>

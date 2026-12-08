@@ -1,0 +1,113 @@
+# Free mode (local models). Two jobs:
+#  - test: the voice-local turn logic with fakes (seconds).
+#  - demo: the real stack on the runner's CPU (Ollama + qwen3.5:9b, faster-whisper, Kokoro). A
+#    scripted learner talks to the local tutor; the conversation WAV, transcripts, reply times and
+#    a real local evaluation are uploaded as the "local-demo" artifact for listening tests.
+#    CPU only, so reply times here are far slower than on a GPU; listen for voice and content.
+name: Local mode
+
+on:
+  pull_request:
+    paths: [voice-local/**, worker/internal/llm/**, .github/workflows/local-mode.yml]
+  push:
+    branches: [main]
+    paths: [voice-local/**, .github/workflows/local-mode.yml]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model for the tutor and the evaluation
+        default: qwen3.5:9b
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r voice-local/requirements-dev.txt
+      - run: cd voice-local && python -m pytest -q tests
+
+  demo:
+    if: github.event_name != 'push'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MODEL: ${{ inputs.model || 'qwen3.5:9b' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: worker/go.mod, cache-dependency-path: worker/go.sum}
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Ollama with the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo mkdir -p /etc/systemd/system/ollama.service.d
+          printf '[Service]\nEnvironment=OLLAMA_CONTEXT_LENGTH=16384\nEnvironment=OLLAMA_KEEP_ALIVE=-1\nEnvironment=OLLAMA_NUM_PARALLEL=1\n' | sudo tee /etc/systemd/system/ollama.service.d/ingleis.conf
+          sudo systemctl daemon-reload && sudo systemctl restart ollama
+          for i in $(seq 30); do curl -fsS localhost:11434/api/version && break; sleep 2; done
+          ollama --version
+          ollama pull "$MODEL"
+
+      - name: voice-local on the CPU
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends espeak-ng
+          python -m venv /tmp/vl
+          /tmp/vl/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/vl/bin/pip install -r voice-local/requirements.txt websockets
+          cd voice-local
+          LOCAL_DEVICE=cpu LOCAL_STT_MODEL=small.en MODELS_DIR=/tmp/models HF_HOME=/tmp/models/hf \
+          LOCAL_LLM_URL=http://localhost:11434/v1 LOCAL_LLM_MODEL="$MODEL" \
+            nohup /tmp/vl/bin/uvicorn app.main:app --port 8095 > /tmp/voice-local.log 2>&1 &
+          for i in $(seq 180); do curl -fsS localhost:8095/health | grep -q '"ok":true' && break; sleep 5; done
+          curl -fsS localhost:8095/health
+
+      - name: Tutor prompt from the API's prompt builder
+        run: |
+          cd api && uv sync --frozen --no-dev -q
+          uv run python -c "
+          from app.prompts import session_prompt
+          print(session_prompt(role='software developer', goal='speak up in work meetings', level='B1', comfort=None, mode='free', plan={}, minutes=5))
+          " > /tmp/instructions.txt
+          cat /tmp/instructions.txt
+
+      - name: Scripted conversation
+        run: |
+          cd voice-local
+          /tmp/vl/bin/python scripts/demo_conversation.py --instructions /tmp/instructions.txt --out /tmp/local-demo
+
+      # Shared with the listening test: the conversation as Opus, base64 between markers in the log
+      # (artifact downloads need blob storage access that some sandboxes don't have).
+      - name: Conversation audio in the log
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg >/dev/null
+          ffmpeg -loglevel error -i /tmp/local-demo/conversation.wav -c:a libopus -b:a 40k /tmp/local-demo/conversation.ogg
+          cat /tmp/local-demo/timings.json /tmp/local-demo/transcript.json
+          echo "=====BEGIN conversation.ogg====="; base64 -w0 /tmp/local-demo/conversation.ogg; echo; echo "=====END conversation.ogg====="
+
+      # On a 4-core runner the 9B model writes ~3 tokens/s, so thinking is off here and the timeout
+      # long; on a GPU the same evaluation takes about a minute.
+      - name: Local evaluation of that conversation
+        run: |
+          cd worker
+          LOCAL_EVAL_TIMEOUT_MIN=55 LOCAL_EVAL_REASONING=none \
+          LOCAL_EVAL_URL=http://localhost:11434/v1 LOCAL_LLM_MODEL="$MODEL" \
+          LOCAL_EVAL_TRANSCRIPT=/tmp/local-demo/transcript.json LOCAL_EVAL_OUT=/tmp/local-demo/evaluation.json \
+            go test ./internal/jobs -run LocalEvaluationLive -v -timeout 60m
+          cat /tmp/local-demo/evaluation.json
+
+      - if: always()
+        run: cp /tmp/voice-local.log /tmp/local-demo/ 2>/dev/null || true
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-demo
+          path: /tmp/local-demo

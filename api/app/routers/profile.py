@@ -139,7 +139,9 @@ def _setup(db, user: User) -> dict:
         ],
         "server_keys": user.server_keys,
         "voice_ready": ready,
-        "evaluation_ready": src["anthropic"] != "none" or not keys.server_has_keys(s),
+        "evaluation_ready": src["anthropic"] != "none" or s.llm_provider == "local" or not keys.server_has_keys(s),
+        # Free mode: voice and/or evaluation run on this server's own models, no keys needed.
+        "local": {"voice": s.local_voice, "evaluation": s.llm_provider == "local"},
         "voice": {"id": active.id if ready else "none", "label": active.label if ready else ""},
         "monthly_budget_usd": s.monthly_budget_usd,
     }

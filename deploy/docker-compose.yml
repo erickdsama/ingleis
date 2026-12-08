@@ -62,6 +62,8 @@ services:
       migrate: {condition: service_completed_successfully}
       api: {condition: service_started}
       audio: {condition: service_started}
+    # Free mode with Ollama on the host (local-host profile) evaluates through this name.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     restart: unless-stopped
 
   # Transcribes your own recording on your CPU (whisper.cpp). Downloads its model on first start.
@@ -82,6 +84,70 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+
+  # ---- Free mode: local models on your own NVIDIA GPU, no API keys ------------------------------
+  # Turn it on in .env (the installer does this when it finds a GPU):
+  #   COMPOSE_PROFILES=local   LOCAL_VOICE=true   LLM_PROVIDER=local
+  # Needs the NVIDIA driver + nvidia-container-toolkit. Pick models for your VRAM in .env (see
+  # docs/local-mode.md). Already run Ollama on the host (or on a Mac)? Use COMPOSE_PROFILES=local-host
+  # with LOCAL_LLM_URL=http://host.docker.internal:11434/v1 instead.
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    profiles: [local]
+    environment:
+      # Room for a whole session transcript in one evaluation, and a live turn can run while an
+      # evaluation does (2 parallel requests).
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-2}
+      OLLAMA_KEEP_ALIVE: "-1"  # keep the model in VRAM: reloading costs seconds per turn
+    volumes: [ollama:/root/.ollama]
+    deploy: &gpu
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    restart: unless-stopped
+
+  # Downloads the text model once (qwen3.5:9b is ~6.6 GB), then exits.
+  ollama-pull:
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    profiles: [local]
+    environment: {OLLAMA_HOST: "ollama:11434"}
+    entrypoint: ["ollama"]
+    command: ["pull", "${LOCAL_LLM_MODEL:-qwen3.5:9b}"]
+    depends_on: [ollama]
+
+  # The live voice partner: Whisper hears, the local LLM answers, Kokoro speaks (American English).
+  voice-local:
+    image: ghcr.io/erickdsama/ingleis-voice-local:${INGLEIS_VERSION:-latest}
+    profiles: [local]
+    env_file: [{path: .env, required: false}]
+    environment: &voice-local-env
+      LOCAL_LLM_URL: ${LOCAL_LLM_URL:-http://ollama:11434/v1}
+      MODELS_DIR: /models
+    volumes: [voice-models:/models]
+    deploy: *gpu
+    depends_on:
+      ollama-pull: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # Same voice partner without a GPU in Docker, talking to an Ollama you already run on the host
+  # (Linux or Mac). Whisper and Kokoro run on the CPU: slower turns, still free.
+  voice-local-host:
+    image: ghcr.io/erickdsama/ingleis-voice-local:${INGLEIS_VERSION:-latest}
+    profiles: [local-host]
+    env_file: [{path: .env, required: false}]
+    environment:
+      <<: *voice-local-env
+      LOCAL_LLM_URL: ${LOCAL_LLM_URL:-http://host.docker.internal:11434/v1}
+      LOCAL_DEVICE: cpu
+      LOCAL_STT_MODEL: ${LOCAL_STT_MODEL:-base.en}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks:
+      default:
+        aliases: [voice-local]
+    volumes: [voice-models:/models]
+    restart: unless-stopped
+
   # HTTPS for your phone (phones only give the microphone to HTTPS pages):
   #   docker compose --profile phone up -d && docker compose logs phone | grep trycloudflare
   # Set LAB_ACCESS_CODE in .env first: anyone with the link could otherwise spend your credit.
@@ -95,4 +161,6 @@ services:
 volumes:
   data:
   pgdata:
+  ollama:
+  voice-models:
   models:

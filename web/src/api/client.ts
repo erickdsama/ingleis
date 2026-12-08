@@ -3,7 +3,7 @@ export interface ProviderInfo {
   label: string;
   model: string;
   voice: string;
-  transport: "webrtc-relay" | "webrtc-token" | "websocket-token" | "browser";
+  transport: "webrtc-relay" | "webrtc-token" | "websocket-token" | "local-ws" | "browser";
   price_per_min_usd: number;
 }
 
@@ -403,6 +403,8 @@ export type Setup = {
   server_keys: boolean;
   voice_ready: boolean;
   evaluation_ready: boolean;
+  /** Free mode: this server runs its own voice and/or evaluation models. */
+  local?: { voice: boolean; evaluation: boolean };
   voice: { id: string; label: string };
   monthly_budget_usd: number;
 };

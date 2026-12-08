@@ -47,3 +47,14 @@ def test_usage_and_cheap_mode(api, auth):
     api.post(f"/v1/sessions/{sid}/finish", json=C | {"user_speech_ms": 1000, "tutor_speech_ms": 1000}, headers=auth)
     jobs = [j for j in queue.memory_jobs if j["session_id"] == sid]
     assert jobs and jobs[-1]["cheap"] is True
+
+
+def test_local_mode_is_free_and_cheap_mode_picks_it():
+    assert _price("local", "voice_minutes", 60) == 0.0
+    assert _price("local/qwen3.5:9b", "llm_input_tokens", 5_000_000) == 0.0
+    s = Settings(_env_file=None, openai_api_key="k", local_voice=True)
+    assert voice.choose(s).id == "gpt_live"  # keys still win with auto
+    assert voice.choose(s, cheap=True).id == "local"
+    only_local = Settings(_env_file=None, local_voice=True)
+    assert [p.id for p in voice.available(only_local)] == ["local"]
+    assert voice.choose(Settings(_env_file=None, openai_api_key="k", local_voice=True, voice_provider="local")).id == "local"

@@ -7,14 +7,14 @@ import random
 from .i18n import tr
 
 SITUATIONS = [
-    {"id": "standup", "who_es": "Tu líder · pregunta de más", "who_en": "Your lead · asks a lot", "minutes": 10, "title": "Daily stand-up", "scenario": "You are their team lead in a daily stand-up. Ask what they did yesterday, what they'll do today and whether anything is blocking them as a {role}. Ask one follow-up on each."},
-    {"id": "delay", "who_es": "Un cliente · firme pero amable", "who_en": "A client · firm but kind", "minutes": 15, "title": "Explain a delay", "scenario": "You are a client who just learned that something the {role} promised will be late. Be polite but firm; ask why, what the new date is, and what they'll do so it doesn't happen again."},
-    {"id": "deadline", "who_es": "Tu jefe · empuja un poco", "who_en": "Your boss · pushes a bit", "minutes": 10, "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner, a {role}, needs more time. Push back a little and make them justify and propose an alternative."},
-    {"id": "raise", "who_es": "Tu jefe · quiere ejemplos", "who_en": "Your boss · wants examples", "minutes": 15, "title": "Ask for a raise", "scenario": "You are their manager in a one-on-one. They want to ask for a raise. Be friendly but ask for concrete examples of their impact as a {role}."},
-    {"id": "newcomer", "who_es": "Alguien nuevo · mucha curiosidad", "who_en": "Someone new · very curious", "minutes": 10, "title": "Onboard a new colleague", "scenario": "You are a new colleague on your first day. Ask the {role} how things work on the team, what tools they use and what you should watch out for."},
-    {"id": "complaint", "who_es": "Un cliente molesto · escéptico", "who_en": "An upset client · skeptical", "minutes": 15, "title": "Handle a complaint", "scenario": "You are an unhappy customer or stakeholder. Something went wrong with the work of the {role}. Let them apologize, explain and offer a solution; stay a bit skeptical."},
-    {"id": "interview", "who_es": "Entrevistador · va a fondo", "who_en": "Interviewer · digs deep", "minutes": 30, "title": "Job interview", "scenario": "You are interviewing them for a {role} position. Ask about their experience, a hard problem they solved, and why they want the job."},
-    {"id": "smalltalk", "who_es": "Alguien de otro equipo · relajado", "who_en": "Someone from another team · relaxed", "minutes": 10, "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine; they work as a {role}. Make small talk: weekend, current projects, something in the news. Keep it light."},
+    {"id": "standup", "goals": ["meetings"], "who_es": "Tu líder · pregunta de más", "who_en": "Your lead · asks a lot", "minutes": 10, "title": "Daily stand-up", "scenario": "You are their team lead in a daily stand-up. Ask what they did yesterday, what they'll do today and whether anything is blocking them as a {role}. Ask one follow-up on each."},
+    {"id": "delay", "goals": ["clients", "meetings"], "who_es": "Un cliente · firme pero amable", "who_en": "A client · firm but kind", "minutes": 15, "title": "Explain a delay", "scenario": "You are a client who just learned that something the {role} promised will be late. Be polite but firm; ask why, what the new date is, and what they'll do so it doesn't happen again."},
+    {"id": "deadline", "goals": ["meetings"], "who_es": "Tu jefe · empuja un poco", "who_en": "Your boss · pushes a bit", "minutes": 10, "title": "Negotiate a deadline", "scenario": "You are their manager asking for a piece of work by Friday. The learner, a {role}, needs more time. Push back a little and make them justify and propose an alternative."},
+    {"id": "raise", "goals": ["meetings", "presentations"], "who_es": "Tu jefe · quiere ejemplos", "who_en": "Your boss · wants examples", "minutes": 15, "title": "Ask for a raise", "scenario": "You are their manager in a one-on-one. They want to ask for a raise. Be friendly but ask for concrete examples of their impact as a {role}."},
+    {"id": "newcomer", "goals": ["small_talk", "presentations"], "who_es": "Alguien nuevo · mucha curiosidad", "who_en": "Someone new · very curious", "minutes": 10, "title": "Onboard a new colleague", "scenario": "You are a new colleague on your first day. Ask the {role} how things work on the team, what tools they use and what you should watch out for."},
+    {"id": "complaint", "goals": ["clients"], "who_es": "Un cliente molesto · escéptico", "who_en": "An upset client · skeptical", "minutes": 15, "title": "Handle a complaint", "scenario": "You are an unhappy customer or stakeholder. Something went wrong with the work of the {role}. Let them apologize, explain and offer a solution; stay a bit skeptical."},
+    {"id": "interview", "goals": ["interviews"], "who_es": "Entrevistador · va a fondo", "who_en": "Interviewer · digs deep", "minutes": 30, "title": "Job interview", "scenario": "You are interviewing them for a {role} position. Ask about their experience, a hard problem they solved, and why they want the job."},
+    {"id": "smalltalk", "goals": ["small_talk", "travel"], "who_es": "Alguien de otro equipo · relajado", "who_en": "Someone from another team · relaxed", "minutes": 10, "title": "Coffee small talk", "scenario": "You are a coworker from another team at the coffee machine; they work as a {role}. Make small talk: weekend, current projects, something in the news. Keep it light."},
 ]
 
 STRUCTURES = [
@@ -53,10 +53,27 @@ FREE_TOPICS = {
 STRUCTURE_IDS = {s["id"] for s in STRUCTURES}
 
 
-def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random | None = None, structure: str | None = None, situation: str | None = None) -> dict:
+def for_goals(goals: list[str] | None) -> list[dict]:
+    """The situations, the ones that serve any of the learner's goals first (order kept otherwise)."""
+    mine = set(goals or [])
+    return sorted(SITUATIONS, key=lambda s: not mine & set(s["goals"]))
+
+
+def plan_for(
+    mode: str,
+    *,
+    role: str,
+    interests: list[str],
+    rng: random.Random | None = None,
+    structure: str | None = None,
+    situation: str | None = None,
+    goals: list[str] | None = None,
+) -> dict:
     r = rng or random.Random()
     if mode == "situation":
-        s = next((x for x in SITUATIONS if x["id"] == situation), None) or r.choice(SITUATIONS)
+        # A random pick comes from the situations for any of their goals, when some fit.
+        pool = [x for x in SITUATIONS if set(goals or []) & set(x["goals"])] or SITUATIONS
+        s = next((x for x in SITUATIONS if x["id"] == situation), None) or r.choice(pool)
         return {"title": s["title"], "situation": s["id"], "scenario": s["scenario"].format(role=role)}
     if mode == "structures":
         s = next((x for x in STRUCTURES if x["id"] == structure), None)
@@ -81,7 +98,7 @@ def plan_for(mode: str, *, role: str, interests: list[str], rng: random.Random |
         return {"title": tr("Plática de diagnóstico", "Diagnostic talk")}
     if mode == "check":
         return {"title": "Chequeo de la semana"}
-    s = r.choice(SITUATIONS)
+    s = r.choice([x for x in SITUATIONS if set(goals or []) & set(x["goals"])] or SITUATIONS)
     return {"title": s["title"], "scenario": s["scenario"].format(role=role)}
 
 

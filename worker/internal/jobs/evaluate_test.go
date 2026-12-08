@@ -145,8 +145,8 @@ func TestEvaluateEndToEnd(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO users (id, email, password_hash, created_at) VALUES (gen_random_uuid(), 'w@example.com', 'x', now()) RETURNING id::text`).Scan(&uid); err != nil {
 		t.Fatal(err)
 	}
-	mustExec(`INSERT INTO profiles (user_id, role, goal, comfort, level_declared, interests, ui_language, daily_minutes, updated_at)
-	          VALUES ($1, 'backend developer', 'meetings', 'slow', 'B1', '[]', 'es', 15, now())`, uid)
+	mustExec(`INSERT INTO profiles (user_id, role, goals, comforts, level_declared, interests, ui_language, daily_minutes, updated_at)
+	          VALUES ($1, 'backend developer', '["meetings","presentations"]', '["slow"]', 'B1', '[]', 'es', 15, now())`, uid)
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO practice_sessions (id, user_id, mode, status, planned_minutes, plan, segments, active_ms, user_speech_ms, tutor_speech_ms, created_at)
 		VALUES (gen_random_uuid(), $1, 'diagnostic', 'evaluating', 5, '{"title":"Diagnóstico"}', 1, 300000, 0, 0, now()) RETURNING id::text`, uid).Scan(&sid); err != nil {

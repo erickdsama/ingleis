@@ -7,8 +7,10 @@ import { Cta, Mascot, Steps, C } from "../components/ui";
 import { t } from "../lib/i18n";
 import { useMicPermission } from "../lib/micPermission";
 
-// No level question: the comfort answer gives a starting point and the diagnostic adjusts it.
+// No level question: the comfort answers give a starting point (the lowest of them) and the
+// diagnostic adjusts it.
 const LEVEL_FROM_COMFORT: Record<string, string> = { freeze: "A2", slow: "B1", errors: "B1", polish: "B2" };
+const startLevel = (comforts: string[]) => comforts.map((c) => LEVEL_FROM_COMFORT[c] ?? "B1").sort()[0] ?? "B1";
 
 /** Three questions asked by the bubble, then the microphone. Every answer has "other": the chips
  * are examples, not the only professions or goals the app supports. With ?editar it edits the
@@ -22,9 +24,9 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
   const [step, setStep] = useState(Number(params.get("paso") ?? 0));
   const [roleChip, setRoleChip] = useState<string[]>([]);
   const [role, setRole] = useState(profile.role ?? "");
-  const [goal, setGoal] = useState<string[]>(profile.goal ? [profile.goal] : []);
+  const [goals, setGoals] = useState<string[]>(profile.goals ?? []);
   const [goalDetail, setGoalDetail] = useState(profile.goal_detail ?? "");
-  const [comfort, setComfort] = useState<string[]>(profile.comfort ? [profile.comfort] : []);
+  const [comforts, setComforts] = useState<string[]>(profile.comforts ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const roleInput = useRef<HTMLInputElement>(null);
@@ -132,16 +134,17 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
       {step === 1 && (
         <>
           {hero(t("Tu meta", "Your goal"), t("¿Para qué necesitas inglés?", "What do you need English for?"), C.periwinkle, C.white, C.aqua, "smile")}
-          <p className="lead">{t("Tus prácticas salen de aquí. Lo cambias cuando quieras.", "Your practice comes from this. Change it any time.")}</p>
+          <p className="lead">{t("Elige todas las que quieras. Tus prácticas salen de aquí.", "Pick as many as you like. Your practice comes from this.")}</p>
           <Choice
             options={[...opts.goals, { id: "other", label: t("Otra cosa…", "Something else…") }]}
-            value={goal}
+            value={goals}
+            multi
             onChange={(v) => {
-              setGoal(v);
-              if (v[0] === "other") setTimeout(() => goalInput.current?.focus(), 0);
+              setGoals(v);
+              if (v.includes("other") && !goals.includes("other")) setTimeout(() => goalInput.current?.focus(), 0);
             }}
           />
-          {goal[0] === "other" && (
+          {goals.includes("other") && (
             <label className="field">
               <span className="mono muted">{t("Cuéntame", "Tell me")}</span>
               <input ref={goalInput} value={goalDetail} onChange={(e) => setGoalDetail(e.target.value)} placeholder="Run the daily standup with my US team" />
@@ -153,8 +156,8 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
               {t("Atrás", "Back")}
             </Cta>
             <Cta
-              disabled={busy || !goal.length || (goal[0] === "other" && goalDetail.trim().length < 3)}
-              onClick={() => void save({ goal: goal[0], goal_detail: goal[0] === "other" ? goalDetail.trim() : null }, 2)}
+              disabled={busy || !goals.length || (goals.includes("other") && goalDetail.trim().length < 3)}
+              onClick={() => void save({ goals, goal_detail: goals.includes("other") ? goalDetail.trim() : null }, 2)}
             >
               {t("Seguir", "Next")}
             </Cta>
@@ -164,21 +167,16 @@ export default function Onboarding({ profile, onDone }: { profile: UserProfile; 
       {step === 2 && (
         <>
           {hero(t("Cómo se siente", "How it feels"), t("¿Cómo te sientes hablando inglés?", "How do you feel speaking English?"), C.mustard, C.bg, C.coral, "oh")}
-          <p className="lead">{t("No hay respuesta mala. Con esto tu compañero sabe cuánta paciencia tenerte.", "There is no wrong answer. This tells your partner how patient to be.")}</p>
-          <Choice options={opts.comfort} value={comfort} onChange={setComfort} wide />
+          <p className="lead">{t("Elige todas las que te pasen. Con esto tu compañero sabe cuánta paciencia tenerte.", "Pick all that apply. This tells your partner how patient to be.")}</p>
+          <Choice options={opts.comfort} value={comforts} onChange={setComforts} multi wide />
           <span className="spacer" />
           <div className="cta-row">
             <Cta tone="dark" icon={null} onClick={() => setStep(1)}>
               {t("Atrás", "Back")}
             </Cta>
             <Cta
-              disabled={busy || !comfort.length}
-              onClick={() =>
-                void save(
-                  { comfort: comfort[0], ...(profile.level_declared ? {} : { level_declared: LEVEL_FROM_COMFORT[comfort[0]] }) },
-                  3,
-                )
-              }
+              disabled={busy || !comforts.length}
+              onClick={() => void save({ comforts, ...(profile.level_declared ? {} : { level_declared: startLevel(comforts) }) }, 3)}
             >
               {editing ? t("Guardar", "Save") : t("Seguir", "Next")}
             </Cta>

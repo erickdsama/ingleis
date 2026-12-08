@@ -179,7 +179,7 @@ def pick(db: Session, profile: Profile, focus: str | None = None, only: str | No
     # Recently shadowed phrases rest for a few rounds.
     recent = set(db.scalars(select(ShadowAttempt.phrase_id).where(ShadowAttempt.user_id == uid).order_by(ShadowAttempt.created_at.desc()).limit(25)))
     level = profile.level_declared
-    goal = profile.goal or "other"
+    goals = set(profile.goals or []) or {"other"}
     # A stable shuffle per learner and day: the same round if they come back the same day.
     rnd = random.Random(f"{uid}-{t.date()}")
     bank = [p for p in BANK if _fits(level, p) and p.id not in recent]
@@ -199,7 +199,8 @@ def pick(db: Session, profile: Profile, focus: str | None = None, only: str | No
     for m in mine[:1]:
         add(Item(f"r-{m.id}", m.better, "yours", why_es=tr("Tu frase corregida de una plática", "Your corrected sentence from a talk"), review_id=str(m.id)))
 
-    for p in [p for p in bank if goal in p.goals] + [p for p in bank if goal not in p.goals]:
+    # Phrases for any of their goals first; the shuffle above mixes their goals in each round.
+    for p in sorted(bank, key=lambda p: not goals & set(p.goals)):
         add(Item(p.id, p.text, "goal", note_es=_note(p)))
     # Everything practiced recently? Fall back to the full bank.
     if len(out) < n:

@@ -54,6 +54,19 @@ COMFORT_STYLE = {
     "polish": "They are comfortable. Push for precision and richer vocabulary with follow-up questions.",
 }
 
+
+def comfort_style(comforts: list[str] | None) -> str:
+    """The partner's patience and pace for everything the learner said they feel, together. When
+    they freeze or go slow and also want to polish, support comes first and the push comes once
+    they are talking."""
+    picked = [c for c in COMFORT_STYLE if c in (comforts or [])]
+    if not picked:
+        return ""
+    lines = [COMFORT_STYLE[c] for c in picked]
+    if "polish" in picked and ({"freeze", "slow"} & set(picked)):
+        lines[-1] = "Once they are talking with ease, push for precision and richer vocabulary with follow-up questions."
+    return " ".join(lines)
+
 MODE_BRIEF = {
     "diagnostic": (
         "This is a 5-minute first conversation to hear how they speak. Ask about their job: what they do, "
@@ -93,7 +106,7 @@ def session_prompt(
     role: str,
     goal: str,
     level: str,
-    comfort: str | None,
+    comforts: list[str] | None,
     mode: str,
     plan: dict,
     minutes: int,
@@ -103,7 +116,7 @@ def session_prompt(
         PARTNER_RULES,
         f"\nThe learner's job: {role}. Their goal: {goal}. Declared level: {level}. "
         + LEVEL_STYLE.get(level[:2], LEVEL_STYLE["B1"])
-        + (" " + COMFORT_STYLE[comfort] if comfort in COMFORT_STYLE else ""),
+        + ((" " + comfort_style(comforts)) if comfort_style(comforts) else ""),
         "\nToday: " + MODE_BRIEF.get(mode, MODE_BRIEF["free"]).format_map(_Defaults(plan)),
         f"\nThe session lasts about {minutes} minutes. When told time is almost up, wrap up warmly in one or two lines.",
     ]

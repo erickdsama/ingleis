@@ -79,7 +79,16 @@ def options() -> dict[str, Any]:
             {"roles": ROLES, "goals": GOALS, "comfort": COMFORT, "levels": LEVELS, "interests": INTERESTS}.items()}
 
 
-def goal_in_english(goal: str | None, detail: str | None) -> str:
-    if goal == "other" and detail:
-        return detail
-    return next((g["en"] for g in GOALS if g["id"] == goal), "speak English with confidence at work")
+def goals_in_english(goals: list[str] | None, detail: str | None) -> str:
+    """All their goals in one phrase for the prompts: "speak up in work meetings and give presentations"."""
+    parts = []
+    for goal in goals or []:
+        if goal == "other":
+            if detail:
+                parts.append(detail)
+            continue
+        parts.extend(g["en"] for g in GOALS if g["id"] == goal)
+    parts = list(dict.fromkeys(parts))
+    if not parts:
+        return "speak English with confidence at work"
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]

@@ -259,7 +259,13 @@ func (w *EvaluateWorker) loadSession(ctx context.Context, id string) (*sessionCt
 	var plan []byte
 	err := w.Pool.QueryRow(ctx, `
 		SELECT s.id::text, s.user_id::text, s.status, s.mode, s.plan, s.planned_minutes, s.active_ms,
-		       p.role, p.goal, p.goal_detail, p.comfort, p.level_declared, p.ui_language
+		       p.role,
+		       -- All their goals in one line; "other" is their own words.
+		       (SELECT string_agg(CASE WHEN g = 'other' THEN COALESCE(p.goal_detail, g) ELSE g END, ', ')
+		        FROM jsonb_array_elements_text(p.goals) g),
+		       p.goal_detail,
+		       (SELECT string_agg(c, ', ') FROM jsonb_array_elements_text(p.comforts) c),
+		       p.level_declared, p.ui_language
 		FROM practice_sessions s
 		LEFT JOIN profiles p ON p.user_id = s.user_id
 		WHERE s.id = $1`, id).Scan(

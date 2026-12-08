@@ -51,9 +51,14 @@ def get_profile(user: CurrentUser, db: DB):
 @router.patch("/profile", response_model=ProfileOut)
 def update_profile(body: ProfileIn, user: CurrentUser, db: DB):
     p = _profile(db, user)
-    for field, value in body.model_dump(exclude_unset=True, exclude={"finish_onboarding"}).items():
+    sent = body.model_dump(exclude_unset=True, exclude={"finish_onboarding"})
+    # A legacy single answer was turned into the list by the validator.
+    for field in ("goals", "comforts"):
+        if getattr(body, field) is not None:
+            sent[field] = getattr(body, field)
+    for field, value in sent.items():
         setattr(p, field, value)
-    if body.goal and body.goal != "other":
+    if body.goals is not None and "other" not in body.goals:
         p.goal_detail = None
     if body.finish_onboarding and p.onboarded_at is None:
         p.onboarded_at = utcnow()
@@ -79,11 +84,12 @@ def today(user: CurrentUser, db: DB):
 @router.get("/situations")
 def situations(user: CurrentUser, db: DB):
     """Work situations to pick from, worded for the learner's role."""
-    from ..scenarios import SITUATIONS
+    from ..scenarios import for_goals
 
     from .. import personal, shared_situations
 
-    role = _profile(db, user).role or "professional"
+    prof = _profile(db, user)
+    role = prof.role or "professional"
     db.commit()
     queued = personal.maybe_request(db, user)
     mine = personal.fresh(db, user)
@@ -92,7 +98,7 @@ def situations(user: CurrentUser, db: DB):
         # Written by Claude for this learner; empty until the first batch arrives.
         "personal": [{"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes} for p in mine],
         "writing": not mine and (queued or personal.pending(db, user)),
-        "items": [{"id": s["id"], "title": s["title"], "who": s["who_en"] if i18n.current() == "en" else s["who_es"], "minutes": s["minutes"]} for s in SITUATIONS],
+        "items": [{"id": s["id"], "title": s["title"], "who": s["who_en"] if i18n.current() == "en" else s["who_es"], "minutes": s["minutes"]} for s in for_goals(prof.goals)],
         # Saved from the picker or imported from someone else's file (shared_situations.py).
         "saved": [
             {"id": f"personal:{p.id}", "title": p.title, "who": p.who_es, "minutes": p.minutes, "kind": p.model}

@@ -63,7 +63,7 @@ type scenarioBatchOut struct {
 const scenarioSystem = `You write short role-play scenes for a voice English tutor. The learner is a Spanish speaker practicing English for work.
 Each scene is a realistic moment from THEIR job where they must speak a lot: explain, justify, negotiate, tell what happened.
 Rules:
-- Use their role, industry and goal. Use their interests only for light colour (small talk), never personal life.
+- Use their role, industry and goals (spread the batch across all of them). Use their interests only for light colour (small talk), never personal life.
 - Design scenes that force the language of their weak skills and recent mistakes (e.g. a mistake with "since" -> a scene about how long something has been happening).
 - title: English, at most 40 characters, no quotes. who_es: Spanish, who the partner is and their attitude, e.g. "Tu jefa · quiere fechas claras", at most 40 characters.
 - scenario: English instructions to the tutor, second person ("You are ..."), at most 450 characters: who you are, what happened, what you want from the learner, one complication to push back with. Never ask the tutor to correct grammar.
@@ -228,7 +228,10 @@ func (w *PlanScenariosWorker) load(ctx context.Context, uid string) (learnerCtx,
 	var l learnerCtx
 	var role, industry, goal, detail, level *string
 	var interests []byte
-	err := w.Pool.QueryRow(ctx, `SELECT role, industry, goal, goal_detail, level_declared, interests FROM profiles WHERE user_id = $1`, uid).
+	err := w.Pool.QueryRow(ctx, `
+		SELECT role, industry, (SELECT string_agg(g, ', ') FROM jsonb_array_elements_text(goals) g),
+		       goal_detail, level_declared, interests
+		FROM profiles WHERE user_id = $1`, uid).
 		Scan(&role, &industry, &goal, &detail, &level, &interests)
 	if err != nil {
 		return l, err

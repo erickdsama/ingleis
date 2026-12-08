@@ -104,9 +104,11 @@ export interface Options {
 export interface UserProfile {
   role: string | null;
   industry: string | null;
-  goal: string | null;
+  /** One or more goal ids; "other" comes with goal_detail. */
+  goals: string[];
   goal_detail: string | null;
-  comfort: string | null;
+  /** One or more comfort ids; together they set the partner's patience. */
+  comforts: string[];
   level_declared: string | null;
   interests: string[];
   /** What the interface shows now. */

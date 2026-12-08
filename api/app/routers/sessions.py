@@ -84,7 +84,7 @@ def create_session(body: SessionIn, user: CurrentUser, db: DB):
         # Drill one skill from the map: the server writes the plan.
         plan = plan_for(mode, role=role, interests=interests, structure=str(body.plan["skill"]))
     else:
-        plan = body.plan or plan_for(mode, role=role, interests=interests)
+        plan = body.plan or plan_for(mode, role=role, interests=interests, goals=profile.goals if profile else None)
         if mode == "situation" and plan.get("personal_id"):
             # Today's suggestion: rebuild from our row so the scene can't be edited client-side.
             ps = _personal(db, user, str(plan["personal_id"]))
@@ -160,9 +160,9 @@ def start_session(session_id: uuid.UUID, body: StartIn, user: CurrentUser, db: D
     remaining = max(0, s.planned_minutes * 60_000 - s.active_ms)
     instructions = session_prompt(
         role=(profile.role if profile else None) or "a professional",
-        goal=catalog.goal_in_english(profile.goal if profile else None, profile.goal_detail if profile else None),
+        goal=catalog.goals_in_english(profile.goals if profile else None, profile.goal_detail if profile else None),
         level=(profile.level_declared if profile else None) or "B1",
-        comfort=profile.comfort if profile else None,
+        comforts=profile.comforts if profile else None,
         mode=s.mode,
         plan=s.plan,
         minutes=max(1, round(remaining / 60_000)),

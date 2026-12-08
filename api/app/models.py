@@ -68,11 +68,13 @@ class Profile(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     role: Mapped[str | None] = mapped_column(String(120))
     industry: Mapped[str | None] = mapped_column(String(120))
-    # Chip id (meetings, interviews, ...) or "other" with goal_detail.
-    goal: Mapped[str | None] = mapped_column(String(40))
+    # What they need English for: one or more chip ids (meetings, interviews, ...); "other" comes
+    # with goal_detail in their words.
+    goals: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     goal_detail: Mapped[str | None] = mapped_column(String(200))
-    # How speaking English feels today (chip id); shapes tone and pace of the first sessions.
-    comfort: Mapped[str | None] = mapped_column(String(40))
+    # How speaking English feels today: one or more chip ids (freeze, slow, ...). Their mix sets the
+    # partner's patience and pace (prompts.comfort_style) and the first week's difficulty.
+    comforts: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     # CEFR level the learner declared (A2..C1). The estimated level comes later from sessions.
     level_declared: Mapped[str | None] = mapped_column(String(4))
     # News topics: drive the GDELT query and the suggested topics.

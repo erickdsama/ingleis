@@ -357,7 +357,7 @@ def _focus_result(ev: Evaluation, focus: str) -> int | None:
 def difficulty(db: Session, cycle: StudyCycle, profile: Profile) -> int:
     """1 with support, 2 normal, 3 challenge. Replayed from the cycle's evaluations: two good results
     (4-5 of 5) on the session's focus in a row raise it, one poor result (1-2) lowers it."""
-    d = 1 if profile.comfort == "freeze" else 2
+    d = 1 if "freeze" in (profile.comforts or []) else 2
     good = 0
     for s, ev in reversed(_evaluated(db, cycle.user_id, since=cycle.started_at)):
         focus = (s.plan or {}).get("focus")
@@ -566,7 +566,7 @@ def slot_plan(db: Session, profile: Profile, week: StudyWeek, mode: str) -> dict
         pick = next((p for p in mine if week.focus in (p.skills or [])), mine[0] if mine else None)
         if pick:
             return plan_from(pick)
-        p = scenarios.plan_for("situation", role=role, interests=interests)
+        p = scenarios.plan_for("situation", role=role, interests=interests, goals=profile.goals)
         p.pop("situation", None)  # a random pick, not one the learner chose
         return p
     return scenarios.plan_for(mode, role=role, interests=interests)

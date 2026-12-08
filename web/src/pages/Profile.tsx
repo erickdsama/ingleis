@@ -44,9 +44,11 @@ export default function Profile({ profile, onChange }: { profile: UserProfile; o
   };
 
   if (!opts) return <main className="screen" />;
-  const goal =
-    profile.goal === "other" ? profile.goal_detail : opts.goals.find((g) => g.id === profile.goal)?.label ?? t("Sin elegir", "Not chosen");
-  const comfort = opts.comfort.find((c) => c.id === profile.comfort)?.label ?? t("Sin elegir", "Not chosen");
+  const labels = (ids: string[], options: { id: string; label: string }[]) =>
+    ids.map((id) => (id === "other" ? profile.goal_detail : options.find((o) => o.id === id)?.label)).filter(Boolean).join(" · ") ||
+    t("Sin elegir", "Not chosen");
+  const goal = labels(profile.goals ?? [], opts.goals);
+  const comfort = labels(profile.comforts ?? [], opts.comfort);
   const nextMinutes = MINUTES[(MINUTES.indexOf(profile.daily_minutes) + 1) % MINUTES.length];
   const english = profile.english_from.split(".")[0];
   const langHint =
@@ -72,7 +74,7 @@ export default function Profile({ profile, onChange }: { profile: UserProfile; o
       </Link>
       <Link to="/onboarding?editar&paso=1" className="card periwinkle" style={{ flexDirection: "row", alignItems: "center" }}>
         <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <span className="mono">{t("Tu meta · cámbiala cuando quieras", "Your goal · change it any time")}</span>
+          <span className="mono">{(profile.goals?.length ?? 0) > 1 ? t("Tus metas · cámbialas", "Your goals · change any time") : t("Tu meta · cámbiala cuando quieras", "Your goal · change it any time")}</span>
           <span className="h-sm">{goal}</span>
         </span>
         <Round icon="arrow" />

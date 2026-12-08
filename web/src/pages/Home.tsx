@@ -159,6 +159,20 @@ export default function Home({ profile }: { profile: UserProfile }) {
 
       {plan && <WeekCard plan={plan} />}
 
+      <Link to="/practicar/shadowing" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>
+        <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span className="mono" style={{ color: C.aqua }}>{t("Calentamiento · 3 min", "Warm-up · 3 min")}</span>
+          <span className="h-sm">{t("Shadowing: oye y repite", "Shadowing: listen and repeat")}</span>
+        </span>
+        {plan?.warmup?.due_words ? (
+          <Tag dot={C.coral}>{plan.warmup.due_words} {plan.warmup.due_words === 1 ? t("palabra", "word") : t("palabras", "words")}</Tag>
+        ) : plan?.warmup?.today ? (
+          <Tag dot={C.aqua}>{t("Hecho hoy", "Done today")}</Tag>
+        ) : (
+          <Tag dot={C.aqua}>{t("5 frases", "5 phrases")}</Tag>
+        )}
+      </Link>
+
       <div className="grid2">
         <Link to="/repaso" className="card mustard tile">
           <span className="row between" style={{ alignItems: "flex-start" }}>
@@ -200,7 +214,7 @@ export default function Home({ profile }: { profile: UserProfile }) {
           <span className="mono muted">{t("Por tu cuenta · 15 a 45 min", "On your own · 15 to 45 min")}</span>
           <span className="h-sm">{t("Elegir otra práctica", "Pick another practice")}</span>
         </span>
-        <Tag dot={C.coral}>{t("5 modos", "5 modes")}</Tag>
+        <Tag dot={C.coral}>{t("6 modos", "6 modes")}</Tag>
       </Link>
 
       <Link to="/tips" className="card surface" style={{ flexDirection: "row", alignItems: "center" }}>

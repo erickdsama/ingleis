@@ -14,7 +14,13 @@ use crate::metrics::{TextSegment, Word};
 
 pub trait Transcriber: Send + Sync {
     fn name(&self) -> &str;
-    fn transcribe(&self, samples: &[f32], lang: &str) -> Result<(Vec<Word>, Vec<TextSegment>)>;
+    /// Transcribes with the learner-style prompt (keeps fillers and mistakes verbatim).
+    fn transcribe(&self, samples: &[f32], lang: &str) -> Result<(Vec<Word>, Vec<TextSegment>)> {
+        self.transcribe_prompted(samples, lang, Some(initial_prompt(lang)))
+    }
+    /// `prompt: None` transcribes with no context at all. Pronunciation checks use that, so a
+    /// word that wasn't clear isn't quietly "heard" because the prompt suggested it.
+    fn transcribe_prompted(&self, samples: &[f32], lang: &str, prompt: Option<&str>) -> Result<(Vec<Word>, Vec<TextSegment>)>;
 }
 
 /// AUDIO_TRANSCRIBER=whisper|fake (default: whisper if WHISPER_MODEL exists, else fake).
@@ -62,13 +68,15 @@ impl Transcriber for WhisperTranscriber {
         "whisper"
     }
 
-    fn transcribe(&self, samples: &[f32], lang: &str) -> Result<(Vec<Word>, Vec<TextSegment>)> {
+    fn transcribe_prompted(&self, samples: &[f32], lang: &str, prompt: Option<&str>) -> Result<(Vec<Word>, Vec<TextSegment>)> {
         let mut state = self.ctx.create_state().context("whisper state")?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_n_threads(self.threads);
         params.set_language(Some(lang));
         params.set_token_timestamps(true);
-        params.set_initial_prompt(initial_prompt(lang));
+        if let Some(p) = prompt {
+            params.set_initial_prompt(p);
+        }
         params.set_suppress_blank(true);
         params.set_print_progress(false);
         params.set_print_realtime(false);
@@ -131,7 +139,7 @@ impl Transcriber for FakeTranscriber {
         "fake"
     }
 
-    fn transcribe(&self, samples: &[f32], _lang: &str) -> Result<(Vec<Word>, Vec<TextSegment>)> {
+    fn transcribe_prompted(&self, samples: &[f32], _lang: &str, _prompt: Option<&str>) -> Result<(Vec<Word>, Vec<TextSegment>)> {
         // 50 ms frames; a frame is "voiced" if its RMS is above a fixed threshold.
         // Every 300 ms of voiced audio becomes one placeholder word.
         const FRAME_MS: u64 = 50;

@@ -14,11 +14,15 @@ const modeName = (mode: string): string | undefined =>
     story: t("Historia 4/3/2", "4/3/2 story"),
     free: t("Plática libre", "Free talk"),
     check: t("Chequeo de la semana", "Weekly check"),
+    meeting: t("Junta real", "Real meeting"),
   })[mode];
 const COLORS = [C.coral, C.aqua, C.mustard, C.periwinkle];
 const DONE = new Set(["finished", "evaluating", "evaluated", "failed"]);
 const statusName = (s: string): string | undefined =>
-  ({ paused: t("En pausa", "Paused"), evaluating: t("Analizando", "Analyzing"), failed: t("Sin analizar", "Not analyzed") })[s];
+  ({ paused: t("En pausa", "Paused"), evaluating: t("Analizando", "Analyzing"), failed: t("Sin analizar", "Not analyzed"),
+    transcribing: t("Transcribiendo", "Transcribing"),
+    choose_speaker: t("Elige tu voz", "Pick your voice"),
+  })[s];
 
 export default function History() {
   const [items, setItems] = useState<PracticeSession[] | null>(null);
@@ -97,7 +101,7 @@ export default function History() {
           <span className="mono muted" style={{ paddingTop: 6 }}>{t("Tus sesiones", "Your sessions")}</span>
           {items.map((s, i) => {
             return (
-              <Link key={s.id} to={DONE.has(s.status) ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-row">
+              <Link key={s.id} to={s.mode === "meeting" ? `/junta/${s.id}` : DONE.has(s.status) ? `/sesion/${s.id}/resumen` : `/sesion/${s.id}`} className="list-row">
                 <span className="row" style={{ gap: 10 }}>
                   <span style={{ width: 10, height: 10, borderRadius: 5, background: COLORS[i % COLORS.length], flex: "none" }} />
                   <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>

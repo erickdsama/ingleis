@@ -151,30 +151,18 @@ func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt
 		return err
 	}
 
-	segments, err := w.loadSegments(ctx, sessionID)
+	var in *evalInput
+	if s.Mode == "meeting" {
+		in, err = w.meetingInput(ctx, s)
+	} else {
+		in, err = w.practiceInput(ctx, s)
+	}
 	if err != nil {
 		return err
 	}
-	tutorTurns, tutorRanges, err := w.loadTutor(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	res := &audio.Result{Transcriber: "none", Metrics: audio.Delivery{Fillers: map[string]int{}}}
-	if len(segments) > 0 {
-		if res, err = w.Audio.Analyze(ctx, "en", segments, tutorRanges); err != nil {
-			return err
-		}
-	}
-	tr := Transcript{
-		DurationMs: res.DurationMs,
-		Turns:      MergeTurns(tutorTurns, res.Words),
-		Words:      res.Words,
-		Waveform:   res.Waveform,
-		EchoWords:  res.EchoWords,
-	}
-
-	if res.Metrics.SpeakingMs < minSpeakingMs {
-		return w.save(ctx, s, saveArgs{tr: tr, delivery: res.Metrics, insufficient: true, transcriber: res.Transcriber, transcriptionMs: res.DurationMs})
+	tr, d := in.tr, in.delivery
+	if d.SpeakingMs < minSpeakingMs {
+		return w.save(ctx, s, saveArgs{tr: tr, delivery: d, insufficient: true, transcriber: in.transcriber, transcriptionMs: in.transcriptionMs, promptVersion: in.promptVersion})
 	}
 
 	skillKeys, err := w.loadSkillKeys(ctx)
@@ -190,8 +178,8 @@ func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt
 	turnTimes, quotes := learnerTurns(tr.Turns)
 	cctx := llm.WithHints(ctx, llm.Hints{TurnTimes: turnTimes, Quotes: quotes})
 	resp, err := client.Complete(cctx, llm.Request{
-		System: systemPrompt,
-		User:   BuildUserPrompt(s, tr.Turns, res.Metrics, skillKeys),
+		System: in.system,
+		User:   BuildUserPrompt(s, tr.Turns, d, skillKeys),
 		Schema: ContentSchema(skillKeys),
 		Model:  model,
 	})
@@ -211,7 +199,49 @@ func (w *EvaluateWorker) evaluate(ctx context.Context, sessionID string, attempt
 	if err := Sanitize(&c, tr.Turns, skillKeys); err != nil {
 		return err
 	}
-	return w.save(ctx, s, saveArgs{tr: tr, delivery: res.Metrics, content: &c, transcriber: res.Transcriber, transcriptionMs: res.DurationMs, model: resp.Usage.Model})
+	return w.save(ctx, s, saveArgs{tr: tr, delivery: d, content: &c, transcriber: in.transcriber, transcriptionMs: in.transcriptionMs, model: resp.Usage.Model, promptVersion: in.promptVersion})
+}
+
+// evalInput is what the evaluator needs, from a practice session or from an uploaded meeting.
+type evalInput struct {
+	tr              Transcript
+	delivery        audio.Delivery
+	transcriber     string
+	transcriptionMs int64
+	system          string
+	promptVersion   string
+}
+
+// practiceInput transcribes the learner's microphone and interleaves the tutor's lines.
+func (w *EvaluateWorker) practiceInput(ctx context.Context, s *sessionCtx) (*evalInput, error) {
+	segments, err := w.loadSegments(ctx, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	tutorTurns, tutorRanges, err := w.loadTutor(ctx, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	res := &audio.Result{Transcriber: "none", Metrics: audio.Delivery{Fillers: map[string]int{}}}
+	if len(segments) > 0 {
+		if res, err = w.Audio.Analyze(ctx, "en", segments, tutorRanges); err != nil {
+			return nil, err
+		}
+	}
+	return &evalInput{
+		tr: Transcript{
+			DurationMs: res.DurationMs,
+			Turns:      MergeTurns(tutorTurns, res.Words),
+			Words:      res.Words,
+			Waveform:   res.Waveform,
+			EchoWords:  res.EchoWords,
+		},
+		delivery:        res.Metrics,
+		transcriber:     res.Transcriber,
+		transcriptionMs: res.DurationMs,
+		system:          systemPrompt,
+		promptVersion:   PromptVersion,
+	}, nil
 }
 
 func (w *EvaluateWorker) loadSession(ctx context.Context, id string) (*sessionCtx, error) {
@@ -408,6 +438,9 @@ func BuildUserPrompt(s *sessionCtx, turns []Turn, d audio.Delivery, skills []str
 	b.WriteString("<transcript>\n")
 	for _, t := range turns {
 		who := "PARTNER"
+		if s.Mode == "meeting" {
+			who = "OTHER"
+		}
 		if t.Speaker == "learner" {
 			who = "LEARNER"
 		}
@@ -581,6 +614,7 @@ type saveArgs struct {
 	transcriber     string
 	transcriptionMs int64
 	model           string
+	promptVersion   string
 }
 
 func (w *EvaluateWorker) save(ctx context.Context, s *sessionCtx, a saveArgs) error {
@@ -608,7 +642,7 @@ func (w *EvaluateWorker) save(ctx context.Context, s *sessionCtx, a saveArgs) er
 			UPDATE evaluations SET status = 'done', error = NULL, prompt_version = $2, model = NULLIF($3, ''), transcriber = $4,
 			       transcript = $5, delivery = $6, caf = $7, content = $8, insufficient = $9, updated_at = now()
 			WHERE session_id = $1`,
-			s.ID, PromptVersion, model, a.transcriber, tr, dl, caf, content, a.insufficient); err != nil {
+			s.ID, a.promptVersion, model, a.transcriber, tr, dl, caf, content, a.insufficient); err != nil {
 			return err
 		}
 		// Re-evaluating replaces this session's cards that were never reviewed.

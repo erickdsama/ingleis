@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type NewsItem, type PracticeSession, type Skill } from "../api/client";
 import { BottomNav, Cta, Mascot, Tag, TopTitle, C } from "../components/ui";
+import { t } from "../lib/i18n";
 
 type Mode = {
   mode: string;
@@ -17,17 +18,17 @@ type Mode = {
 
 const DEFAULT_FOCUS = ["present_perfect", "past_simple", "conditionals"];
 
-const DECK: Mode[] = [
-  { mode: "news", title: "Noticias del día", tag: "Hoy", bg: C.coral, ink: C.bg,
-    what: "Elige un titular de hoy sobre lo que te interesa y platícalo: qué entiendes, qué opinas.", mascot: { color: C.aqua, mood: "calm" } },
-  { mode: "situation", title: "Situaciones", tag: "Trabajo", bg: C.bg, ink: C.white,
-    what: "Un momento real de tu trabajo: un standup, explicar un bug, pedir más tiempo.", mascot: { color: C.coral, mood: "smile" } },
-  { mode: "story", title: "Cuenta una historia", tag: "4/3/2", bg: C.aqua, ink: C.bg,
-    what: "Cuentas lo mismo tres veces, cada vez con menos tiempo. Ganas fluidez rápido.", mascot: { color: C.periwinkle, mood: "wow" } },
-  { mode: "free", title: "Plática libre", tag: "3 ideas", bg: C.white, ink: C.bg,
-    what: "Platica de lo que quieras. Te damos 3 ideas por si no sabes por dónde empezar.", mascot: { color: C.mustard, mood: "smile" } },
-  { mode: "structures", title: "Estructuras", tag: "Para ti", bg: C.mustard, ink: C.bg,
-    what: "Una plática donde vas a usar mucho la que elijas.", mascot: { color: C.coral, mood: "oh" } },
+const deck = (): Mode[] => [
+  { mode: "news", title: t("Noticias del día", "News of the day"), tag: t("Hoy", "Today"), bg: C.coral, ink: C.bg,
+    what: t("Elige un titular de hoy sobre lo que te interesa y platícalo: qué entiendes, qué opinas.", "Pick one of today's headlines on your interests and talk about it: what you get, what you think."), mascot: { color: C.aqua, mood: "calm" } },
+  { mode: "situation", title: t("Situaciones", "Situations"), tag: t("Trabajo", "Work"), bg: C.bg, ink: C.white,
+    what: t("Un momento real de tu trabajo: un standup, explicar un bug, pedir más tiempo.", "A real moment from your work: a standup, explaining a bug, asking for more time."), mascot: { color: C.coral, mood: "smile" } },
+  { mode: "story", title: t("Cuenta una historia", "Tell a story"), tag: "4/3/2", bg: C.aqua, ink: C.bg,
+    what: t("Cuentas lo mismo tres veces, cada vez con menos tiempo. Ganas fluidez rápido.", "You tell the same story three times, with less time each round. Fluency comes fast."), mascot: { color: C.periwinkle, mood: "wow" } },
+  { mode: "free", title: t("Plática libre", "Free talk"), tag: t("3 ideas", "3 ideas"), bg: C.white, ink: C.bg,
+    what: t("Platica de lo que quieras. Te damos 3 ideas por si no sabes por dónde empezar.", "Talk about anything. You get 3 ideas in case you don't know where to start."), mascot: { color: C.mustard, mood: "smile" } },
+  { mode: "structures", title: t("Estructuras", "Structures"), tag: t("Para ti", "For you"), bg: C.mustard, ink: C.bg,
+    what: t("Una plática donde vas a usar mucho la que elijas.", "A talk where you'll use the one you pick a lot."), mascot: { color: C.coral, mood: "oh" } },
 ];
 
 /** Practice on your own: pick the length, then a mode. The server picks the topic from the profile. */
@@ -86,7 +87,7 @@ export default function Practice() {
 
   return (
     <main className="screen on-periwinkle">
-      <TopTitle title="Practicar" />
+      <TopTitle title={t("Practicar", "Practice")} />
       <div style={{ display: "flex", gap: 8 }}>
         {[15, 30, 45].map((m) => (
           <button
@@ -100,7 +101,7 @@ export default function Practice() {
         ))}
       </div>
       <div className={`deck${busy ? " launching" : ""}`}>
-        {DECK.map((d, i) => {
+        {deck().map((d, i) => {
           const isOpen = d.mode === open;
           return (
             <div
@@ -126,7 +127,7 @@ export default function Practice() {
                   )}
                   {d.mode === "structures" && (
                     <span className="focus-chips" onClick={(e) => e.stopPropagation()}>
-                      {weak === null && <span className="mono" style={{ opacity: 0.7 }}>Buscando tu punto débil…</span>}
+                      {weak === null && <span className="mono" style={{ opacity: 0.7 }}>{t("Buscando tu punto débil…", "Finding your weak spot…")}</span>}
                       {weak?.map((w) => (
                         <button key={w.key} type="button" className={`focus-chip${focus === w.key ? " on" : ""}`} onClick={() => setFocus(w.key)} aria-pressed={focus === w.key}>
                           {w.name}
@@ -136,8 +137,8 @@ export default function Practice() {
                   )}
                   {d.mode === "news" && (
                     <span style={{ display: "flex", flexDirection: "column", gap: 8 }} onClick={(e) => e.stopPropagation()}>
-                      {news === null && <span className="mono" style={{ opacity: 0.7 }}>Buscando titulares…</span>}
-                      {news?.length === 0 && <span style={{ fontSize: 15 }}>No encontré titulares ahora. Si empiezas, platicamos de lo que tú quieras.</span>}
+                      {news === null && <span className="mono" style={{ opacity: 0.7 }}>{t("Buscando titulares…", "Finding headlines…")}</span>}
+                      {news?.length === 0 && <span style={{ fontSize: 15 }}>{t("No encontré titulares ahora. Si empiezas, platicamos de lo que tú quieras.", "No headlines right now. If you start, we'll talk about whatever you like.")}</span>}
                       {news?.map((n) => (
                         <button key={n.id} type="button" className={`headline${pick === n.id ? " on" : ""}`} onClick={() => setPick(n.id)}>
                           <span className="headline-title">{n.title}</span>
@@ -145,7 +146,7 @@ export default function Practice() {
                         </button>
                       ))}
                       {news !== null && (
-                        <Link to="/perfil/noticias" className="mono" style={{ fontSize: 11, opacity: 0.8, color: "inherit" }}>Elegir tus fuentes →</Link>
+                        <Link to="/perfil/noticias" className="mono" style={{ fontSize: 11, opacity: 0.8, color: "inherit" }}>{t("Elegir tus fuentes →", "Choose your sources →")}</Link>
                       )}
                     </span>
                   )}
@@ -159,13 +160,13 @@ export default function Practice() {
                   <span style={{ marginTop: "auto", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
                     <span style={{ flex: 1 }} onClick={(e) => e.stopPropagation()}>
                       {d.soon ? (
-                        <span className="mono" style={{ opacity: 0.7 }}>Muy pronto</span>
+                        <span className="mono" style={{ opacity: 0.7 }}>{t("Muy pronto", "Coming soon")}</span>
                       ) : (
                         d.mode === "situation" ? (
-                          <Cta tone="white" icon="arrow" to="/practicar/situaciones">Elegir situación</Cta>
+                          <Cta tone="white" icon="arrow" to="/practicar/situaciones">{t("Elegir situación", "Pick a situation")}</Cta>
                         ) : (
                           <Cta tone={d.bg === C.bg ? "white" : "dark"} icon="mic" disabled={busy} onClick={() => void go(d.mode)}>
-                            {busy ? "Preparando…" : `Empezar · ${minutes} min`}
+                            {busy ? t("Preparando…", "Getting ready…") : `${t("Empezar", "Start")} · ${minutes} min`}
                           </Cta>
                         )
                       )}

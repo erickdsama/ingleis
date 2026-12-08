@@ -82,7 +82,11 @@ class Profile(Base):
     news_feeds: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
     # Also show general news (GDELT, Hacker News) for their topics, after their own feeds.
     news_general: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # The language the interface shows (es | en). With ui_language_mode "auto" it starts in Spanish
+    # and switches to English once the evaluator measures B2 (app/i18n.py, ENGLISH_FROM); it never
+    # switches back by itself. "es" or "en" pins it.
     ui_language: Mapped[str] = mapped_column(String(2), default="es")
+    ui_language_mode: Mapped[str] = mapped_column(String(4), default="auto", server_default="auto")
     daily_minutes: Mapped[int] = mapped_column(Integer, default=15)
     # How many sessions a week the study plan counts on (3 to 6).
     sessions_per_week: Mapped[int] = mapped_column(Integer, default=4, server_default="4")

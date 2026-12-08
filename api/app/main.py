@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import SessionLocal
+from .i18n import LanguageMiddleware
 from .routers import auth, lab, news, plan, profile, progress, sessions
 from .skills import seed
 
@@ -18,6 +19,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Ingleis API", version="0.3.0", lifespan=lifespan)
+app.add_middleware(LanguageMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,

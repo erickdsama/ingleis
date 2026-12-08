@@ -43,12 +43,14 @@ export const labCode = {
 };
 
 import { auth } from "../lib/auth";
+import { getLang } from "../lib/i18n";
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (labCode.get()) headers.set("X-Lab-Code", labCode.get());
   const token = auth.token();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("X-UI-Lang", getLang());
   let body = init.body;
   if (init.json !== undefined) {
     headers.set("Content-Type", "application/json");
@@ -107,7 +109,12 @@ export interface UserProfile {
   comfort: string | null;
   level_declared: string | null;
   interests: string[];
-  ui_language: string;
+  /** What the interface shows now. */
+  ui_language: "es" | "en";
+  /** auto: Spanish until the evaluator measures `english_from`, then English for good. */
+  ui_language_mode: "auto" | "es" | "en";
+  measured_level: string | null;
+  english_from: string;
   daily_minutes: number;
   sessions_per_week: number;
   onboarded: boolean;

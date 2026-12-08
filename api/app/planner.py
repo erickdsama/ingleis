@@ -9,10 +9,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import study_plan
+from .i18n import tr
 from .models import PracticeSession, Profile, ReviewItem
 from .schemas import TodayOut
-from .skills import BY_KEY
 from .session_state import now
+from .skills import skill_name
 
 DONE = ["finished", "evaluating", "evaluated", "failed"]
 
@@ -38,8 +39,8 @@ def today(db: Session, profile: Profile) -> TodayOut:
         return TodayOut(
             mode="diagnostic",
             minutes=5,
-            title="Plática de diagnóstico",
-            detail="5 minutos sobre tu trabajo. De aquí salen tu nivel y tus primeras metas.",
+            title=tr("Plática de diagnóstico", "Diagnostic talk"),
+            detail=tr("5 minutos sobre tu trabajo. De aquí salen tu nivel y tus primeras metas.", "5 minutes about your work. This sets your level and your first goals."),
             reviews=reviews,
         )
 
@@ -48,19 +49,19 @@ def today(db: Session, profile: Profile) -> TodayOut:
     mode, slot = study_plan.next_mode(db, st)
     plan = study_plan.slot_plan(db, profile, week, mode)
     plan = {**plan, "week_id": str(week.id), **({"plan_slot": slot} if slot is not None else {})}
-    focus = BY_KEY.get(week.focus or "", {}).get("name_es")
+    focus = skill_name(week.focus)
     minutes = 5 if mode == "check" else max(profile.daily_minutes, 12) if mode == "story" else profile.daily_minutes
-    title = str(plan.get("title") or study_plan.SLOT_LABEL[mode])
+    title = str(plan.get("title") or study_plan.slot_label(mode))
     if mode == "check":
-        detail = f"Cierra la semana {week.index}. 5 minutos para medir cómo vas y elegir el foco de la siguiente."
+        detail = tr(f"Cierra la semana {week.index}. 5 minutos para medir cómo vas y elegir el foco de la siguiente.", f"Close week {week.index}. 5 minutes to see how you are doing and pick next week's focus.")
     elif mode == "structures":
-        detail = "El foco de tu semana. Una plática donde lo vas a necesitar mucho."
+        detail = tr("El foco de tu semana. Una plática donde lo vas a necesitar mucho.", "Your focus this week. A talk where you will need it a lot.")
     elif mode == "story" and study_plan.fillers_high(db, profile.user_id):
-        detail = "Se colaron muchas muletillas la última vez: contar la misma historia 3 veces te da fluidez."
+        detail = tr("Se colaron muchas muletillas la última vez: contar la misma historia 3 veces te da fluidez.", "Lots of filler words last time: telling the same story 3 times builds fluency.")
     elif focus:
-        detail = f"Con el foco de la semana: {focus}."
+        detail = tr(f"Con el foco de la semana: {focus}.", f"With this week's focus: {focus}.")
     else:
-        detail = study_plan.SLOT_LABEL[mode]
+        detail = study_plan.slot_label(mode)
     if plan.get("personal_id"):
-        detail = "Escrita para ti. " + detail
+        detail = tr("Escrita para ti. ", "Written for you. ") + detail
     return TodayOut(mode=mode, minutes=minutes, title=title, detail=detail, reviews=reviews, plan=plan)

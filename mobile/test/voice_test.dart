@@ -69,8 +69,7 @@ void main() {
       file.add(enc.take(flush: true));
       final bytes = file.toBytes();
       expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
-      expect((bytes.length - 48) % 512, 0);
-      expect(bytes.length, lessThan(said.length * 2 / 3.9));
+      expect(bytes.length, 48 + (said.length / AdpcmStream.samplesPerBlock).ceil() * 512);
       final heard = decode(bytes);
       expect(heard.length, greaterThanOrEqualTo(said.length));
       var err = 0.0;

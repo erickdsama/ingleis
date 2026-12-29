@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "app.ingleis"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler needs 37; Flutter's default is still 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

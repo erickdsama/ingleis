@@ -1,0 +1,60 @@
+# Checks the Flutter app in mobile/ and builds it for both systems. The Android APK is attached to
+# each run (Actions > the run > Artifacts > ingleis-apk); the iOS build is unsigned and only proves
+# that it compiles, native microphone code included.
+name: Mobile
+
+on:
+  push:
+    branches: [main]
+    paths: [mobile/**, .github/workflows/mobile.yml]
+  pull_request:
+    paths: [mobile/**, .github/workflows/mobile.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER: 3.50.4
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "${{ env.FLUTTER }}", cache: true }
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "${{ env.FLUTTER }}", cache: true }
+      - run: flutter build apk --release --target-platform android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ingleis-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "${{ env.FLUTTER }}", cache: true }
+      - run: flutter build ios --release --no-codesign

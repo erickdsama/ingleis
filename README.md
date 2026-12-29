@@ -80,6 +80,7 @@ npm run typecheck
 | Piece | Tech | Phase |
 | --- | --- | --- |
 | App | Vite + React + TypeScript, PWA | 0 |
+| Phone app | Flutter, Android and iOS ([mobile/](mobile/README.md)) | MVP |
 | API | Python + FastAPI + Postgres (SQLAlchemy, Alembic) | 0 / MVP |
 | Voice | GPT-Live 1.1 / gpt-realtime mini / Gemini Live behind one `VoiceProvider` | 0 |
 | Worker | Go + River, evaluates each session | MVP |
